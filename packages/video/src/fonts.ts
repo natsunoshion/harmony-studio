@@ -9,7 +9,7 @@ const fonts = [
   {
     family: "Harmony Serif",
     url: new URL("../fonts/SourceSerif4.woff2", import.meta.url).href,
-    weight: "400",
+    weight: "400 700",
   },
   {
     family: "Harmony Display",

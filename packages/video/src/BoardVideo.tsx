@@ -28,6 +28,7 @@ import {
   placeNotes,
   NOTE_LINE,
   rowCards,
+  resetTextMetrics,
   rowIndexAt,
   scoreUnionRatio,
   ROWS_PER_PAGE,
@@ -40,7 +41,9 @@ import "./board-video.css";
 const LANE = 1264;
 const NOTE_FONT = 24;
 // Vertical rhythm of the right column; must match board-video.css.
-const V = { top: 40, bottom: 34, header: 34, headerGap: 18, scorePad: 20, scoreMax: 320, labelGap: 14, label: 22, pageGap: 10, rowGap: 14, card: 100, track: 26, overviewPad: 0, scoreMin: 230 };
+const V = { top: 40, bottom: 34, header: 34, headerGap: 18, scorePad: 20, scoreMax: 320, labelGap: 14, label: 22, pageGap: 10, rowGap: 14, card: 100, track: 26, notesGap: 8, overviewPad: 0, scoreMin: 230 };
+// Invisible PROGRESSION label at the left of the label row; first-row notes clear of it may rise into that row.
+const LABEL_BOX_W = 190;
 const OVERVIEW_FONT = 24;
 const SHEEN_EVERY = 8;
 const OVERVIEW_TEXT_W = LANE - 340;
@@ -428,6 +431,18 @@ export function BoardVideo({ project, audioUrl, energy }: VideoProps) {
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
   const tl = useMemo(() => videoTimeline(project), [project]);
+  const [fontEpoch, setFontEpoch] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    document.fonts?.ready.then(() => {
+      if (!alive) return;
+      resetTextMetrics();
+      setFontEpoch((e) => e + 1);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const introFrames = Math.round(tl.introSec * fps);
   const rawTime = frame / fps;
   const rawMusicTime = (frame - introFrames) / fps;
@@ -440,7 +455,10 @@ export function BoardVideo({ project, audioUrl, energy }: VideoProps) {
 
   const boardIntroOpacity = inIntro ? easeInOutCubic((rawTime - 2.6) / 0.75) : 1;
   // The board starts dissolving before the playhead stops so the closing card is already in place.
-  const boardOutroOpacity = inOutro ? 1 - easeInOutCubic((outroT + OUTRO_LEAD) / (OUTRO_LEAD + 0.15)) : 1;
+  const boardOutroOpacity =
+    inOutro && project.videoSettings.outro
+      ? 1 - easeInOutCubic((outroT + OUTRO_LEAD) / (OUTRO_LEAD + 0.15))
+      : 1;
   const boardOpacity = boardIntroOpacity * boardOutroOpacity;
 
   const { chord, time, key, age } = frameState(project, musicFrame, fps);
@@ -520,29 +538,31 @@ export function BoardVideo({ project, audioUrl, energy }: VideoProps) {
   const layout = useMemo(() => {
     const ratio = scoreUnionRatio(settings);
     const scoreFull = ratio ? Math.min(V.scoreMax, (LANE - V.scorePad) * ratio) : 0;
+    const labelRow = Math.max(V.label, overviewH);
     const available =
-      1080 - V.top - V.bottom - V.header - V.headerGap - scoreFull - V.scorePad - V.labelGap -
-      Math.max(V.label, overviewH) - V.pageGap -
-      (pageRows.length - 1) * V.rowGap - pageRows.length * (V.card + V.track);
+      1080 - V.top - V.bottom - V.header - V.headerGap - scoreFull - V.scorePad - V.labelGap - labelRow - V.pageGap -
+      (pageRows.length - 1) * V.rowGap - pageRows.length * (V.notesGap + V.card + V.track);
+    const rise = overviewH ? undefined : { fromX: LABEL_BOX_W, by: V.label + V.pageGap };
     const placed = pageRows.map((row) => {
       const span = Math.max(0.001, row.end - row.start);
       const rowNotes = notes.filter((n) => n.anchor >= row.start - 0.1 && n.anchor < row.end - 0.1);
       return placeNotes(rowNotes, LANE, (t) => ((t - row.start) / span) * LANE, NOTE_FONT);
     });
     let maxLines = 4;
-    let bands = placed.map((p) => bandHeight(p, NOTE_FONT, maxLines));
+    const bandsAt = (lines: number) => placed.map((p, i) => bandHeight(p, NOTE_FONT, lines, i === 0 ? rise : undefined));
+    let bands = bandsAt(maxLines);
     const need = () => bands.reduce((a, b) => a + b, 0);
     // Give up score height before clipping notes, and only clip once the score hits its floor.
     const scoreRoom = ratio ? Math.max(0, scoreFull - Math.min(scoreFull, V.scoreMin)) : 0;
     let shrink = Math.min(scoreRoom, Math.max(0, need() - available));
     while (maxLines > 1 && need() > available + shrink) {
       maxLines--;
-      bands = placed.map((p) => bandHeight(p, NOTE_FONT, maxLines));
+      bands = bandsAt(maxLines);
       shrink = Math.min(scoreRoom, Math.max(0, need() - available));
     }
     return { placed, bands, maxLines, scoreMax: scoreFull - shrink };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, rows, notes, overviewH, settings.scoreCues, settings.scoreSheets]);
+  }, [page, rows, notes, overviewH, settings.scoreCues, settings.scoreSheets, fontEpoch]);
   const scoreStyle = { maxHeight: layout.scoreMax, ...(cueAge < 0.1 ? { opacity: 0.72 + 2.8 * cueAge } : {}) };
 
   const chordPop = chord
@@ -617,7 +637,7 @@ export function BoardVideo({ project, audioUrl, energy }: VideoProps) {
             )}
             {cue && (
               <span className="board-page-no">
-                SCORE {cues.indexOf(cue) + 1} / {cues.length}
+                {cues.indexOf(cue) + 1} / {cues.length}
               </span>
             )}
           </header>
@@ -634,7 +654,6 @@ export function BoardVideo({ project, audioUrl, energy }: VideoProps) {
             </div>
           )}
           <div className="board-label" style={{ height: Math.max(V.label, overviewH) }}>
-            <span>PROGRESSION</span>
             {overview && overviewOpacity > 0.005 && (
               <div
                 className={`board-overview${overview.start <= time && time < overview.end ? " is-active" : ""}`}
@@ -642,20 +661,11 @@ export function BoardVideo({ project, audioUrl, energy }: VideoProps) {
                   opacity: overviewOpacity,
                 }}
               >
-                <span className="board-overview-badge" aria-hidden="true">
-                  <svg viewBox="0 0 18 18" width="15" height="15" fill="none">
-                    <path
-                      d="M7 13.5V4.6l7.5-1.6v8.9"
-                      stroke="currentColor"
-                      strokeWidth="1.65"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <circle cx="4.8" cy="13.5" r="2.2" fill="currentColor" />
-                    <circle cx="12.3" cy="11.9" r="2.2" fill="currentColor" />
-                  </svg>
-                </span>
-                <p>
+                <p
+                  style={{
+                    backgroundPosition: `${10 + 80 * ((Math.sin((time - overviewStart) * 0.8) + 1) / 2)}% 50%`,
+                  }}
+                >
                   {overview.text
                     .trim()
                     .replaceAll("<->", "↔")
@@ -667,7 +677,10 @@ export function BoardVideo({ project, audioUrl, energy }: VideoProps) {
           </div>
           <div
             className="board-page"
-            style={{ opacity: 0.4 + 0.6 * pageEase, transform: `translateY(${(1 - pageEase) * 14}px)` }}
+            style={{
+              opacity: 0.4 + 0.6 * pageEase,
+              transform: `translateY(${(1 - pageEase) * 14}px)`,
+            }}
           >
             {pageRows.map((row, i) => {
               const idx = page * ROWS_PER_PAGE + i;
@@ -693,11 +706,24 @@ export function BoardVideo({ project, audioUrl, energy }: VideoProps) {
         {inIntro && (
           <BoardIntro rawTime={rawTime} project={project} />
         )}
-        {inOutro && (
+        {inOutro && settings.outro && (
           <BoardOutro
             oTime={outroT}
             outroSec={tl.outroSec}
             project={project}
+          />
+        )}
+        {inOutro && !settings.outro && (
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              zIndex: 25,
+              background: "#000",
+              pointerEvents: "none",
+              opacity: easeInOutCubic(outroT / (tl.outroSec - 1 / fps)),
+            }}
+            aria-hidden="true"
           />
         )}
       </div>
@@ -709,7 +735,10 @@ export function BoardVideo({ project, audioUrl, energy }: VideoProps) {
               const tSec = audioFrame / fps;
               if (tl.outroSec <= 0) return 1;
               if (tSec <= tl.musicEndSec) return 1;
-              const fade = clamp01((tSec - tl.musicEndSec) / Math.min(1.3, tl.outroSec));
+              // Without the closing card, sound and picture share one fade that lands on the last frame.
+              const fade = settings.outro
+                ? clamp01((tSec - tl.musicEndSec) / Math.min(1.3, tl.outroSec))
+                : easeInOutCubic((tSec - tl.musicEndSec) / (tl.outroSec - 1 / fps));
               return Math.pow(1 - fade, 2);
             }}
           />

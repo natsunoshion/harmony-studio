@@ -102,9 +102,50 @@ export const LEADER = 22;
 export const LANE_GAP = 12;
 export const BAND_MIN = 8;
 
+// Real glyph widths of the note font; falls back to estimates where no canvas exists (tests).
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+const widthCache = new Map<string, number>();
+function measure(text: string, fontPx: number): number | null {
+  if (measureCtx === undefined)
+    measureCtx = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  if (!measureCtx) return null;
+  const key = `${fontPx}|${text}`;
+  let w = widthCache.get(key);
+  if (w === undefined) {
+    measureCtx.font = `500 ${fontPx}px "Harmony Chinese", "Source Han Serif SC", serif`;
+    w = measureCtx.measureText(text).width + [...text].length * fontPx * 0.02;
+    widthCache.set(key, w);
+  }
+  return w;
+}
+/** Call once web fonts finish loading so cached fallback widths are dropped. */
+export function resetTextMetrics() {
+  widthCache.clear();
+}
+
+/** Greedy line breaking: CJK characters break anywhere (except before closing punctuation), Latin runs at spaces. */
+function countLines(text: string, fontPx: number, inner: number) {
+  // Closing punctuation never starts a line, so it travels with the glyph before it.
+  const tokens = text.match(/[\u2e80-\uffff][，。、；：！？）」』”’》〉,.;:!?)]*|[^\s\u2e80-\uffff]+\s*|\s+/g) ?? [];
+  let lines = 1;
+  let x = 0;
+  for (const tok of tokens) {
+    const w = measure(tok, fontPx)!;
+    if (x > 0 && x + w - (/\s$/.test(tok) ? measure(" ", fontPx)! : 0) > inner) {
+      lines++;
+      x = w;
+    } else x += w;
+  }
+  return lines;
+}
+
 export function noteLines(n: PlacedNote, fontPx: number, maxLines: number) {
-  const text = noteNaturalWidth(n.text, fontPx) - 40;
-  return Math.min(maxLines, Math.max(1, Math.ceil(text / Math.max(40, n.width - NOTE_PAD_X))));
+  const inner = Math.max(40, n.width - NOTE_PAD_X) - 2;
+  const lines =
+    measure("", fontPx) === null
+      ? Math.ceil((noteNaturalWidth(n.text, fontPx) - 40) / inner)
+      : countLines(n.text, fontPx, inner);
+  return Math.min(maxLines, Math.max(1, lines));
 }
 
 const boxHeight = (n: PlacedNote, fontPx: number, maxLines: number) =>
@@ -124,10 +165,23 @@ export function noteBottoms(placed: PlacedNote[], fontPx: number, maxLines: numb
   });
 }
 
-export function bandHeight(placed: PlacedNote[], fontPx: number, maxLines: number) {
+/**
+ * Height the row reserves for its notes. Boxes starting at or right of `rise.fromX` may poke up by
+ * `rise.by` into free space above the row (e.g. beside a label sitting at the left).
+ */
+export function bandHeight(
+  placed: PlacedNote[],
+  fontPx: number,
+  maxLines: number,
+  rise?: { fromX: number; by: number },
+) {
   if (!placed.length) return BAND_MIN;
   const bottoms = noteBottoms(placed, fontPx, maxLines);
-  return Math.max(...placed.map((n, i) => bottoms[i] + boxHeight(n, fontPx, maxLines))) + 4;
+  const tops = placed.map((n, i) => {
+    const top = bottoms[i] + boxHeight(n, fontPx, maxLines) + 4;
+    return rise && n.x >= rise.fromX ? top - rise.by : top;
+  });
+  return Math.max(BAND_MIN, ...tops);
 }
 
 export type BoardNote = {
@@ -149,9 +203,20 @@ const UP_DRIFT = 48;
 
 /** Estimated rendered width of a note at the board's annotation font size. */
 export function noteNaturalWidth(text: string, fontPx: number) {
+  const real = measure(text, fontPx);
+  if (real !== null) return real + 40;
   let units = 0;
   for (const ch of text) units += ch.charCodeAt(0) > 0x2e80 ? 1 : 0.62;
   return units * fontPx * 1.05 + 40;
+}
+
+/** Narrowest box width whose text really breaks into at most `lines` lines. */
+function widthForLines(text: string, fontPx: number, lines: number) {
+  const natural = noteNaturalWidth(text, fontPx);
+  let w = (natural - 40) / lines + NOTE_PAD_X + 8;
+  if (measure("", fontPx) === null) return w;
+  while (w < NOTE_MAX && countLines(text, fontPx, w - NOTE_PAD_X - 2) > lines) w += 6;
+  return w;
 }
 
 type Strategy = { compact: boolean; lift: boolean };
@@ -198,7 +263,7 @@ function placeGreedy(
     const ax = Math.max(0, Math.min(width, toX(n.anchor)));
     const nextAx = i + 1 < sorted.length ? Math.min(width, toX(sorted[i + 1].anchor)) : width + NOTE_GAP;
     const natural = noteNaturalWidth(n.text, fontPx);
-    const twoLine = (natural - 40) / 2 + NOTE_PAD_X + 8;
+    const twoLine = widthForLines(n.text, fontPx, 2);
     const want = Math.min(NOTE_MAX, width, Math.max(NOTE_MIN, compact && natural > NOTE_MIN ? twoLine : natural));
     const x0 = Math.max(ax, end0 + NOTE_GAP, upLeader + NOTE_GAP / 2);
     if (Math.min(nextAx - NOTE_GAP, width) - x0 >= want) {
@@ -216,7 +281,7 @@ function placeGreedy(
     }
     // Squeezed: keep a readable width (two lines when lifting is allowed, three otherwise)
     // and push the following notes right instead.
-    const floor = lift ? twoLine : (natural - 40) / 3 + NOTE_PAD_X + 8;
+    const floor = lift ? twoLine : widthForLines(n.text, fontPx, 3);
     const target = Math.min(want, Math.max(NOTE_MIN, floor, nextAx - NOTE_GAP - x0));
     let x = x0;
     if (x + target > width) x = Math.max(end0 + NOTE_GAP, upLeader + NOTE_GAP / 2, width - target);
