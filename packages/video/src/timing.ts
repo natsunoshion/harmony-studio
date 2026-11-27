@@ -1,5 +1,23 @@
 import { analyze, keyAt, type Project, type ChordEvent } from "@harmony/core";
 import { Note } from "tonal";
+
+export const BOARD_INTRO_SEC = 3.4;
+export const BOARD_OUTRO_SEC = 1.5;
+
+export function videoTimeline(project: Project) {
+  const s = project.videoSettings;
+  const isBoard = s.layout === "standard" && s.standardStyle === "board";
+  const introSec = isBoard && s.intro ? BOARD_INTRO_SEC : 0;
+  const rawEndSec =
+    s.endBar && s.endBar >= 1 && s.endBar <= project.grid.downbeats.length
+      ? project.grid.downbeats[s.endBar - 1]
+      : project.meta.durationSec;
+  const musicEndSec = Math.max(0.5, Math.min(project.meta.durationSec, rawEndSec));
+  const outroSec = isBoard && s.outro ? BOARD_OUTRO_SEC : 0;
+  const totalSec = introSec + musicEndSec + outroSec;
+  return { introSec, musicEndSec, outroSec, totalSec };
+}
+
 export const chordFrame = (
   seconds: number,
   fps: number,

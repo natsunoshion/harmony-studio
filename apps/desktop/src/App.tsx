@@ -181,7 +181,7 @@ export function App() {
   }, [mode]);
 
   useEffect(() => {
-    if (draft !== null) {
+    if (draft !== null && document.activeElement !== input.current) {
       input.current?.focus();
       input.current?.setSelectionRange(draft.length, draft.length);
     }
@@ -527,6 +527,7 @@ export function App() {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       const target = e.target as HTMLElement;
       if (
         e.code === "Space" &&

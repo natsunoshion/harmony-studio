@@ -8,7 +8,7 @@ import {
   Crosshair,
   Upload,
 } from "lucide-react";
-import type { Project } from "@harmony/core";
+import { barBeatLabel, type Project } from "@harmony/core";
 import { useStore } from "./store";
 import { API } from "./api";
 import { Button, Input, Select } from "./components/ui";
@@ -133,8 +133,27 @@ export function StandardSettings({
           },
         );
         edit((p) => {
+          const oldSheets = p.videoSettings.scoreSheets;
+          const oldCues = [...p.videoSettings.scoreCues].sort(
+            (a, b) => a.start - b.start,
+          );
           p.videoSettings.scoreSheets = result.sheets;
-          p.videoSettings.scoreCues = cues;
+          // If replacing a PDF with identical page & system count, preserve all hand-tuned cue start times!
+          if (
+            oldSheets.length === result.sheets.length &&
+            oldCues.length === cues.length &&
+            oldCues.length > 0
+          ) {
+            p.videoSettings.scoreCues = cues.map((nextCue: typeof cues[number], i: number) => ({
+              ...nextCue,
+              id: oldCues[i].id,
+              start: oldCues[i].start,
+              timingSource: oldCues[i].timingSource,
+              startBar: oldCues[i].startBar,
+            }));
+          } else {
+            p.videoSettings.scoreCues = cues;
+          }
         });
       } else {
         const data = await imageData(file),
@@ -251,14 +270,19 @@ export function StandardSettings({
         </Tabs>
 
         {panel === "score" && (
-          <Button
-            variant="subtle"
-            size="xs"
-            disabled={!settings.scoreSheets.length}
-            onClick={addCue}
-          >
-            ＋ 在播放位置新增
-          </Button>
+          <div className="flex items-center gap-2.5">
+            <span className="hidden text-[11px] text-text-3 sm:inline">
+              翻行时间请在「Edit · 谱行轨道」拖动对齐，此处拖动滑块实时微调裁切
+            </span>
+            <Button
+              variant="subtle"
+              size="xs"
+              disabled={!settings.scoreSheets.length}
+              onClick={addCue}
+            >
+              ＋ 在播放位置新增
+            </Button>
+          </div>
         )}
       </div>
 
@@ -388,14 +412,14 @@ export function StandardSettings({
                 <tr className="border-b border-border">
                   <th className="px-3 py-1.5 text-left font-medium">谱段</th>
                   <th className="px-2 py-1.5 text-left font-medium">
-                    切换时间 / 秒
+                    小节.拍
                   </th>
                   <th className="px-2 py-1.5 text-left font-medium">谱页</th>
                   <th className="px-2 py-1.5 text-left font-medium">
-                    上边界 %
+                    上边界裁切
                   </th>
                   <th className="px-2 py-1.5 text-left font-medium">
-                    下边界 %
+                    下边界裁切
                   </th>
                   <th className="px-3 py-1.5 text-right font-medium">操作</th>
                 </tr>
@@ -435,38 +459,17 @@ export function StandardSettings({
                           </button>
                         </td>
                         <td className="px-2 py-1">
-                          <Input
-                            compact
-                            aria-label={`谱段${i + 1}开始`}
-                            type="number"
-                            min="0"
-                            max={project.meta.durationSec - 0.1}
-                            step="0.1"
-                            className="w-24 font-mono"
-                            value={cue.start}
-                            onFocus={() => {
+                          <button
+                            type="button"
+                            title="点击定位到此谱行（调整时间请到 Edit 模式谱行轨道拖动）"
+                            onClick={() => {
                               setFocusedCue(cue.id);
                               locate(cue.start);
                             }}
-                            onChange={(e) => {
-                              const start = Number(e.target.value);
-                              if (
-                                !Number.isFinite(start) ||
-                                start < 0 ||
-                                start >= project.meta.durationSec
-                              )
-                                return;
-                              edit((p) => {
-                                p.videoSettings.scoreCues.find(
-                                  (c) => c.id === cue.id,
-                                )!.start = start;
-                                p.videoSettings.scoreCues.find(
-                                  (c) => c.id === cue.id,
-                                )!.timingSource = "manual";
-                              });
-                              locate(start);
-                            }}
-                          />
+                            className="rounded border border-border/70 bg-bg-0/70 px-2 py-0.5 font-mono text-[11.5px] text-text-2 transition hover:border-accent hover:text-accent"
+                          >
+                            {barBeatLabel(project, cue.start)}
+                          </button>
                         </td>
                         <td className="px-2 py-1">
                           <Select
@@ -490,46 +493,62 @@ export function StandardSettings({
                           </Select>
                         </td>
                         <td className="px-2 py-1">
-                          <Input
-                            compact
-                            aria-label={`谱段${i + 1}上边界`}
-                            type="number"
-                            min="0"
-                            max={cue.bottom - 1}
-                            step="0.1"
-                            className="w-20 font-mono"
-                            value={Number(cue.top.toFixed(1))}
-                            onFocus={() => locate(cue.start)}
-                            onChange={(e) => {
-                              edit((p) => {
-                                p.videoSettings.scoreCues.find(
-                                  (c) => c.id === cue.id,
-                                )!.top = Number(e.target.value);
-                              });
-                              locate(cue.start);
-                            }}
-                          />
+                          <div className="flex items-center gap-2">
+                            <input
+                              aria-label={`谱段${i + 1}上边界`}
+                              type="range"
+                              min={0}
+                              max={Math.max(0, Number((cue.bottom - 1).toFixed(1)))}
+                              step={0.2}
+                              value={Number(cue.top.toFixed(1))}
+                              className="h-1.5 w-28 cursor-pointer accent-accent"
+                              onPointerDown={() => {
+                                setFocusedCue(cue.id);
+                                locate(cue.start);
+                              }}
+                              onChange={(e) => {
+                                const v = Number(e.target.value);
+                                edit((p) => {
+                                  p.videoSettings.scoreCues.find(
+                                    (c) => c.id === cue.id,
+                                  )!.top = v;
+                                });
+                                locate(cue.start);
+                              }}
+                            />
+                            <span className="w-10 font-mono text-[11px] tabular-nums text-text-2">
+                              {cue.top.toFixed(1)}%
+                            </span>
+                          </div>
                         </td>
                         <td className="px-2 py-1">
-                          <Input
-                            compact
-                            aria-label={`谱段${i + 1}下边界`}
-                            type="number"
-                            min={cue.top + 1}
-                            max="100"
-                            step="0.1"
-                            className="w-20 font-mono"
-                            value={Number(cue.bottom.toFixed(1))}
-                            onFocus={() => locate(cue.start)}
-                            onChange={(e) => {
-                              edit((p) => {
-                                p.videoSettings.scoreCues.find(
-                                  (c) => c.id === cue.id,
-                                )!.bottom = Number(e.target.value);
-                              });
-                              locate(cue.start);
-                            }}
-                          />
+                          <div className="flex items-center gap-2">
+                            <input
+                              aria-label={`谱段${i + 1}下边界`}
+                              type="range"
+                              min={Math.min(100, Number((cue.top + 1).toFixed(1)))}
+                              max={100}
+                              step={0.2}
+                              value={Number(cue.bottom.toFixed(1))}
+                              className="h-1.5 w-28 cursor-pointer accent-accent"
+                              onPointerDown={() => {
+                                setFocusedCue(cue.id);
+                                locate(cue.start);
+                              }}
+                              onChange={(e) => {
+                                const v = Number(e.target.value);
+                                edit((p) => {
+                                  p.videoSettings.scoreCues.find(
+                                    (c) => c.id === cue.id,
+                                  )!.bottom = v;
+                                });
+                                locate(cue.start);
+                              }}
+                            />
+                            <span className="w-10 font-mono text-[11px] tabular-nums text-text-2">
+                              {cue.bottom.toFixed(1)}%
+                            </span>
+                          </div>
                         </td>
                         <td className="cue-actions px-3 py-1 text-right">
                           <div className="inline-flex items-center gap-1">

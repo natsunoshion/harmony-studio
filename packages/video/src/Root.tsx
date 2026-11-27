@@ -2,6 +2,7 @@ import React from "react";
 import { Composition, Folder } from "remotion";
 import { projectSchema, energySchema } from "@harmony/core";
 import { HarmonyVideo, type VideoProps } from "./HarmonyVideo";
+import { videoTimeline } from "./timing";
 import { demoProject } from "./demo";
 export function VideoRoot() {
   return (
@@ -16,11 +17,12 @@ export function VideoRoot() {
         defaultProps={{ project: demoProject, energy: null } as VideoProps}
         calculateMetadata={({ props }) => {
           const project = projectSchema.parse(props.project);
+          const tl = videoTimeline(project);
           return {
             fps: project.videoSettings.fps,
             durationInFrames: Math.max(
               1,
-              Math.ceil(project.meta.durationSec * project.videoSettings.fps),
+              Math.ceil(tl.totalSec * project.videoSettings.fps),
             ),
             width: project.videoSettings.resolution === "4K" ? 3840 : 1920,
             height: project.videoSettings.resolution === "4K" ? 2160 : 1080,

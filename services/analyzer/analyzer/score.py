@@ -88,18 +88,30 @@ def score_systems(svg: str):
         bounds.append({'anchorX':anchor_x/width*100,'anchorY':anchor_y/height*100,'top':top/height*100,'bottom':bottom/height*100,'left':left,'right':right,'bars':system['bars']})
     return width/height, bounds or [{'top':0,'bottom':100,'bars':4}]
 
+def _find_bin(name: str) -> str | None:
+    found = shutil.which(name)
+    if found:
+        return found
+    for prefix in ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"):
+        candidate = Path(prefix) / name
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
 def extract_score(data: bytes):
-    if not shutil.which('pdftocairo') or not shutil.which('pdfinfo'):
+    pdftocairo = _find_bin('pdftocairo')
+    pdfinfo = _find_bin('pdfinfo')
+    if not pdftocairo or not pdfinfo:
         raise ValueError('PDF 导入需要 Poppler（pdftocairo、pdfinfo）')
     with tempfile.TemporaryDirectory(prefix='harmony-score-') as temp:
         folder=Path(temp);source=folder/'score.pdf';source.write_bytes(data)
-        info=subprocess.run(['pdfinfo',str(source)],capture_output=True,text=True,check=True,timeout=20).stdout
+        info=subprocess.run([pdfinfo,str(source)],capture_output=True,text=True,check=True,timeout=20).stdout
         count=int(re.search(r'^Pages:\s+(\d+)',info,re.M)[1])
         if count>32:raise ValueError('请分批导入，每次最多 32 页')
         sheets=[];segments=[]
         for page in range(1,count+1):
             target=folder/f'page-{page}.svg'
-            subprocess.run(['pdftocairo','-f',str(page),'-l',str(page),'-svg',str(source),str(target)],check=True,capture_output=True,timeout=30)
+            subprocess.run([pdftocairo,'-f',str(page),'-l',str(page),'-svg',str(source),str(target)],check=True,capture_output=True,timeout=30)
             svg=target.read_text();aspect,systems=score_systems(svg)
             sheet_id=f'pdf-{page}'
             sheets.append({'id':sheet_id,'image':'data:image/svg+xml;base64,'+base64.b64encode(svg.encode()).decode(),'aspect':aspect})

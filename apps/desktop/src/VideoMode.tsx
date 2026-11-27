@@ -18,7 +18,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { HarmonyVideo, type VideoProps } from "@harmony/video";
+import { HarmonyVideo, videoTimeline, type VideoProps } from "@harmony/video";
 import {
   energySchema,
   projectSchema,
@@ -107,15 +107,22 @@ export function VideoMode({
   const mounted = useRef(true),
     initial = useRef(initialTime);
   const settings = project.videoSettings;
+  const tl = useMemo(() => videoTimeline(project), [project]);
   const [currentCueId, setCurrentCueId] = useState("");
   const lastVideoCueRef = useRef("");
+
+  useEffect(() => {
+    if (!(import.meta as { env?: { DEV?: boolean } }).env?.DEV) return;
+    // Lets screenshot scripts seek to exact intro/outro frames.
+    Object.assign(window, { __harmonyPlayer: playerRef.current, __harmonyTimeline: tl, __harmonyFps: settings.fps });
+  });
 
   useEffect(() => {
     const player = playerRef.current;
     if (!player) return;
     const cues = [...settings.scoreCues].sort((a, b) => a.start - b.start);
     const update = (event: { detail: { frame: number } }) => {
-      const time = event.detail.frame / settings.fps;
+      const time = Math.max(0, event.detail.frame / settings.fps - tl.introSec);
       let nextId = "";
       for (let i = cues.length - 1; i >= 0; i--) {
         if (cues[i].start <= time + 0.025) {
@@ -131,7 +138,7 @@ export function VideoMode({
     update({ detail: { frame: player.getCurrentFrame() } });
     player.addEventListener("frameupdate", update);
     return () => player.removeEventListener("frameupdate", update);
-  }, [project.id, settings.scoreCues, settings.fps]);
+  }, [project.id, settings.scoreCues, settings.fps, tl.introSec]);
 
   useEffect(() => {
     mounted.current = true;
@@ -197,7 +204,9 @@ export function VideoMode({
   useEffect(() => {
     const player = playerRef.current;
     if (!player) return;
-    player.seekTo(Math.round(initial.current * settings.fps));
+    const seekSec =
+      initial.current <= 0.02 ? 0 : initial.current + tl.introSec;
+    player.seekTo(Math.round(seekSec * settings.fps));
     const play = () => onPlaying(true),
       pause = () => onPlaying(false);
     player.addEventListener("play", play);
@@ -342,7 +351,9 @@ export function VideoMode({
                     }}
                     className="absolute inset-y-0 border-r border-bg-0/40 transition-opacity hover:opacity-100"
                     onClick={() =>
-                      playerRef.current?.seekTo(Math.round(c.start * fps))
+                      playerRef.current?.seekTo(
+                        Math.round((c.start + tl.introSec) * fps),
+                      )
                     }
                   />
                 ))}
@@ -376,7 +387,7 @@ export function VideoMode({
                     inputProps={inputProps}
                     durationInFrames={Math.max(
                       1,
-                      Math.ceil(project.meta.durationSec * fps),
+                      Math.ceil(tl.totalSec * fps),
                     )}
                     compositionWidth={
                       settings.previewQuality === "draft"
@@ -432,10 +443,16 @@ export function VideoMode({
                     project={project}
                     currentCueId={currentCueId}
                     onSeek={(time) =>
-                      playerRef.current?.seekTo(Math.round(time * fps))
+                      playerRef.current?.seekTo(
+                        Math.round((time + tl.introSec) * fps),
+                      )
                     }
                     getTime={() =>
-                      (playerRef.current?.getCurrentFrame() ?? 0) / fps
+                      Math.max(
+                        0,
+                        (playerRef.current?.getCurrentFrame() ?? 0) / fps -
+                          tl.introSec,
+                      )
                     }
                   />
                 </Panel>
@@ -680,6 +697,85 @@ export function VideoMode({
                 )}
                 </CardBody>
               </Card>
+
+              {/* Intro & Finis Outro Section */}
+              {settings.layout === "standard" &&
+                settings.standardStyle === "board" && (
+                  <Card
+                    shadow="none"
+                    className="border border-border bg-bg-0/40"
+                  >
+                    <CardBody className="gap-2 p-2.5">
+                      <h3 className="text-[10.5px] font-semibold uppercase tracking-wider text-text-3">
+                        片头与尾声
+                      </h3>
+                      <div className="flex items-center justify-between text-[12px] text-text-2">
+                        <span>黑胶片头动效</span>
+                        <Switch
+                          size="sm"
+                          aria-label="黑胶片头动效"
+                          isSelected={settings.intro}
+                          onValueChange={(v) => change("intro", v)}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-[12px] text-text-2">
+                        <span>终止淡出尾声</span>
+                        <Switch
+                          size="sm"
+                          aria-label="终止淡出尾声"
+                          isSelected={settings.outro}
+                          onValueChange={(v) => change("outro", v)}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[12px]">
+                        <span className="text-text-2">终止小节</span>
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            compact
+                            aria-label="终止小节"
+                            type="number"
+                            min={1}
+                            max={Math.max(1, project.grid.downbeats.length)}
+                            placeholder={`全曲 (${project.grid.downbeats.length})`}
+                            className="w-28 font-mono"
+                            value={settings.endBar ?? ""}
+                            onChange={(e) => {
+                              const raw = e.target.value.trim();
+                              if (!raw) {
+                                edit((p) => {
+                                  delete p.videoSettings.endBar;
+                                });
+                                return;
+                              }
+                              const n = Math.floor(Number(raw));
+                              if (
+                                Number.isFinite(n) &&
+                                n >= 1 &&
+                                n <= project.grid.downbeats.length
+                              ) {
+                                change("endBar", n);
+                              }
+                            }}
+                          />
+                        </div>
+                      </div>
+                      {settings.outro && (
+                        <div className="space-y-1 text-[11px]">
+                          <span className="text-text-3">尾声寄语</span>
+                          <Input
+                            compact
+                            aria-label="尾声寄语"
+                            placeholder="Thanks for listening"
+                            value={settings.outroText}
+                            onChange={(e) =>
+                              change("outroText", e.target.value)
+                            }
+                          />
+                        </div>
+                      )}
+                    </CardBody>
+                  </Card>
+                )}
 
               {/* Technical Parameters */}
               <Card shadow="none" className="border border-border bg-bg-0/40">

@@ -10,7 +10,7 @@ export function ChordSymbol({
   triangle?: boolean;
 }) {
   const m =
-    /^([A-G])([b#]?)(m(?!aj)|dim|aug|sus[24]?)?(.*?)(?:\/([A-G][b#]?))?$/.exec(
+    /^([A-G])([b#]{0,2})(m(?!aj)|dim|aug|sus[24]?)?(.*?)(?:\/([A-G][b#]{0,2}))?$/.exec(
       symbol,
     );
   if (!m)
@@ -23,13 +23,28 @@ export function ChordSymbol({
   return (
     <span className={`chord-symbol ${size}`} aria-label={symbol}>
       <span>{m[1]}</span>
-      <span className="accidental">{display(m[2])}</span>
+      {m[2] && (
+        <span
+          className="accidental"
+          style={m[2].length > 1 ? { letterSpacing: "-0.12em" } : undefined}
+        >
+          {display(m[2])}
+        </span>
+      )}
       <span className="quality">{m[3]}</span>
       <sup>{display(triangle ? m[4].replace("maj", "△") : m[4])}</sup>
       {m[5] && (
         <span className="bass">
           <span>/</span>
-          {display(m[5])}
+          <span>{m[5][0]}</span>
+          {m[5].length > 1 && (
+            <span
+              className="accidental"
+              style={m[5].length > 2 ? { letterSpacing: "-0.12em" } : undefined}
+            >
+              {display(m[5].slice(1))}
+            </span>
+          )}
         </span>
       )}
     </span>

@@ -26,10 +26,19 @@ it("stretch holds the previous bar start and scales only its interior before shi
   const next = dragBeat(grid, 10, 3, 3.6, "stretch");
   expect(next.beats).toEqual([0, 1.2, 2.4, 3.6, 4.6, 5.6, 6.6]);
   expect(next.meterRegions).toEqual(grid.meterRegions);
-  for (const mode of ["single", "ripple", "stretch"] as const) {
+  for (const mode of ["single", "ripple", "stretch", "tail-stretch"] as const) {
     const next = dragBeat(grid, 10, 3, -20, mode);
     expect(next.beats.every((b, i) => i === 0 || b > next.beats[i - 1])).toBe(
       true,
     );
   }
+});
+it("tail-stretch applies the dragged bar tempo to all subsequent beats and bars", () => {
+  const next = dragBeat(grid, 20, 3, 3.6, "tail-stretch");
+  expect(next.beats.map((b) => Number(b.toFixed(4)))).toEqual([
+    0, 1.2, 2.4, 3.6, 4.8, 6.0, 7.2,
+  ]);
+  expect(next.downbeats.map((b) => Number(b.toFixed(4)))).toEqual([
+    0, 3.6, 7.2,
+  ]);
 });

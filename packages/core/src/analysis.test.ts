@@ -46,4 +46,9 @@ describe("functional harmony", () => {
     expect(() => normalizeSymbol("potato")).toThrow());
   it("inserts secondary by degree", () =>
     expect(diatonicChord(C, 5, false, true)).toBe("D7"));
+  it("does not mislabel tonic major triad with added tension (e.g. I(add#11)) as V/IV", () => {
+    const E = { id: "e", start: 0, tonic: "E", mode: "major" as const };
+    expect(analyze("E(add#11)", E).roman).toBe("I(add♯11)");
+    expect(analyze("E7", E).roman).toBe("V7/IV");
+  });
 });

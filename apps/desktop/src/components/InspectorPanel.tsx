@@ -210,6 +210,7 @@ export function InspectorPanel({
             onFocus={onInputFocus}
             onChange={(e) => onDraftChange(e.target.value)}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
               if (e.key === "Enter" || e.key === "Tab") {
                 e.preventDefault();
                 onCommit(e.key === "Tab");

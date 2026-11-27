@@ -12,6 +12,11 @@ const fonts = [
     weight: "400",
   },
   {
+    family: "Harmony Display",
+    url: new URL("../fonts/CormorantGaramond.woff2", import.meta.url).href,
+    weight: "500",
+  },
+  {
     family: "Harmony Mono",
     url: new URL("../fonts/JetBrainsMono.woff2", import.meta.url).href,
     weight: "400",

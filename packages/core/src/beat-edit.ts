@@ -1,5 +1,5 @@
 import type { Project } from "./schema";
-export type BeatDragMode = "single" | "ripple" | "stretch";
+export type BeatDragMode = "single" | "ripple" | "stretch" | "tail-stretch";
 /** Edit marker time only. Audio and chord events are never retimed. */
 export function dragBeat(
   grid: Project["grid"],
@@ -14,7 +14,7 @@ export function dragBeat(
   const minGap = 0.01,
     old = beats[index];
   let anchor = index - 1;
-  if (mode === "stretch") {
+  if (mode === "stretch" || mode === "tail-stretch") {
     const previous = [...grid.downbeats].reverse().find((t) => t < old);
     anchor = previous === undefined ? index - 1 : beats.indexOf(previous);
   }
@@ -25,8 +25,15 @@ export function dragBeat(
       : duration - minGap;
   const next = Math.max(lower, Math.min(upper, target)),
     delta = next - old;
+  const newBeatDur =
+    mode === "tail-stretch" && anchor >= 0
+      ? (next - beats[anchor]) / (index - anchor)
+      : 0;
   const changed = beats.map((t, i) => {
     if (mode === "single") return i === index ? next : t;
+    if (mode === "tail-stretch" && anchor >= 0) {
+      return i <= anchor ? t : beats[anchor] + (i - anchor) * newBeatDur;
+    }
     if (i >= index) return t + delta;
     if (mode === "stretch" && anchor >= 0 && i > anchor)
       return (

@@ -131,6 +131,7 @@ type FeedNote = {
   id: string;
   text: string;
   symbol: string;
+  label?: string;
   roman: string;
   color: string;
 };
@@ -185,6 +186,7 @@ function CommentaryFeed({
         }}
       >
         <div className="standard-feed-kicker" style={{ color: n.color }}>
+          {n.label && <span className="standard-feed-label">{n.label}</span>}
           {n.symbol && <ChordSymbol symbol={n.symbol} />}
           {showRoman && n.roman && <RomanNumeral value={n.roman} />}
         </div>
@@ -238,6 +240,8 @@ export function StandardVideo({ project, audioUrl, energy }: VideoProps) {
   const feedNotes: FeedNote[] = useMemo(
     () =>
       manualNotes.map((n) => {
+        if (n.kind === "overview")
+          return { id: n.id, text: n.text, symbol: "", roman: "", label: "提示", color: "#c9a7f5" };
         const target =
           (n.targetChordId
             ? project.chords.find((c) => c.id === n.targetChordId)

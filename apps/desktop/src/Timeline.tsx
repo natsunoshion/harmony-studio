@@ -7,6 +7,7 @@ import { Button, Select } from "./components/ui";
 import { cn } from "./lib/cn";
 import {
   analyze,
+  barBeatLabel,
   dragBeat,
   syncAutomaticScoreCues,
   type BeatDragMode,
@@ -21,6 +22,41 @@ import { useStore } from "./store";
 import { transport } from "./audio";
 import type { Peaks } from "./api";
 import { useTheme, palettes } from "./theme";
+
+type NoteKind = "custom" | "overview";
+const NOTE_COLORS: Record<NoteKind, string> = { custom: "#4f86d6", overview: "#9a6fd8" };
+const NOTE_KIND_LABEL: Record<NoteKind, string> = { custom: "和声解说", overview: "段落提示" };
+// Preserve timeline scroll & zoom per project across Edit <-> Video mode switches!
+const timelineViewCache = new Map<string, { start: number; pps: number }>();
+
+/** Keep sections strictly non-overlapping when resizing or moving one section into neighbors. */
+function resolveSections(
+  sections: Project["sections"],
+  updated: { id: string; start: number; end: number; label: string },
+): Project["sections"] {
+  const MIN_SEC = 0.1;
+  const out: Project["sections"] = [];
+  for (const s of sections) {
+    if (s.id === updated.id) continue;
+    if (s.end <= updated.start || s.start >= updated.end) {
+      out.push({ ...s });
+      continue;
+    }
+    if (s.start < updated.start && s.end > updated.end) {
+      // Split or trim left side
+      if (updated.start - s.start >= MIN_SEC)
+        out.push({ ...s, end: updated.start });
+    } else if (s.start < updated.start) {
+      if (updated.start - s.start >= MIN_SEC)
+        out.push({ ...s, end: updated.start });
+    } else if (s.end > updated.end) {
+      if (s.end - updated.end >= MIN_SEC)
+        out.push({ ...s, start: updated.end });
+    }
+  }
+  out.push(updated);
+  return out.sort((a, b) => a.start - b.start);
+}
 export function Timeline({
   peaks,
   keyLabel,
@@ -50,8 +86,21 @@ export function Timeline({
     content = useRef<HTMLCanvasElement>(null),
     head = useRef<HTMLCanvasElement>(null),
     overview = useRef<HTMLCanvasElement>(null);
-  const [view, setView] = useState({ start: 0, pps: 95, width: 900 }),
+  const [view, setView] = useState(() => {
+      const cached = p?.id ? timelineViewCache.get(p.id) : undefined;
+      return {
+        start: cached?.start ?? 0,
+        pps: cached?.pps ?? 95,
+        width: 900,
+      };
+    }),
     [center, setCenter] = useState(false);
+  const snapGuideRef = useRef<{ t: number; label: string } | null>(null);
+  useEffect(() => {
+    if (p?.id) {
+      timelineViewCache.set(p.id, { start: view.start, pps: view.pps });
+    }
+  }, [p?.id, view.start, view.pps]);
   const follow = useRef(true),
     wasPlaying = useRef(false),
     contextTime = useRef(0);
@@ -95,7 +144,41 @@ export function Timeline({
     id: string;
     text: string;
     x: number;
+    kind: NoteKind;
   } | null>(null);
+  const [keyPreview, setKeyPreview] = useState<{
+    id: string;
+    start: number;
+  } | null>(null);
+  const [editingKey, setEditingKey] = useState<{
+    id?: string;
+    start: number;
+    text: string;
+    x: number;
+  } | null>(null);
+  const parseKeyInput = (
+    raw: string,
+  ): { tonic: string; mode: "major" | "minor" } | null => {
+    const clean = raw
+      .trim()
+      .replaceAll("♭", "b")
+      .replaceAll("♯", "#")
+      .replace(/\s+/g, " ");
+    const m = /^([A-Ga-g])([b#]?)\s*(m|min|minor|maj|major|大调|小调)?$/i.exec(
+      clean,
+    );
+    if (!m) return null;
+    const tonic = m[1].toUpperCase() + m[2];
+    const mode = /^(m|min|minor|小调)$/i.test(m[3] ?? "") ? "minor" : "major";
+    return { tonic, mode };
+  };
+  const [picked, setPicked] = useState<{ kind: "section" | "note"; id: string } | null>(null);
+  const [menu, setMenu] = useState<{
+    lane: "section" | "note" | "chord" | "other";
+    t: number;
+    sectionId?: string;
+    noteId?: string;
+  }>({ lane: "other", t: 0 });
   const selectionBox = useRef<[number, number] | null>(null);
   function seekAndReveal(time: number) {
     onSeek(time);
@@ -110,7 +193,7 @@ export function Timeline({
   const NOTE_ROW_H = 26;
   const { packedNotes, noteRowCount } = useMemo(() => {
     const manual = (p?.annotations ?? []).filter(
-      (a) => a.source === "manual" && a.kind === "custom" && a.text.trim(),
+      (a) => a.source === "manual" && (a.kind === "custom" || a.kind === "overview") && a.text.trim(),
     );
     const items = notePreview
       ? notePreview.id
@@ -119,7 +202,7 @@ export function Timeline({
               ? { ...a, start: notePreview.start, end: notePreview.end }
               : a,
           )
-        : [...manual, { id: "__note_preview__", ...notePreview }]
+        : [...manual, { id: "__note_preview__", kind: "custom" as const, ...notePreview }]
       : manual;
     const sorted = [...items].sort((a, b) => a.start - b.start || a.end - b.end);
     const rowEnds: number[] = [];
@@ -128,6 +211,7 @@ export function Timeline({
       start: number;
       end: number;
       text: string;
+      kind: NoteKind;
       row: number;
     }> = [];
     for (const item of sorted) {
@@ -143,6 +227,7 @@ export function Timeline({
         start: item.start,
         end: item.end,
         text: item.text,
+        kind: item.kind === "overview" ? "overview" : "custom",
         row,
       });
     }
@@ -299,7 +384,13 @@ export function Timeline({
       "#C4549A",
       "#3B82F6",
     ];
-    const sortedKeys = [...p.keyRegions].sort((a, b) => a.start - b.start);
+    const sortedKeys = [...p.keyRegions]
+      .map((kr) =>
+        keyPreview && kr.id === keyPreview.id
+          ? { ...kr, start: keyPreview.start }
+          : kr,
+      )
+      .sort((a, b) => a.start - b.start);
     sortedKeys.forEach((kr, idx) => {
       const kEnd = sortedKeys[idx + 1]?.start ?? p.meta.durationSec;
       const kx1 = Math.max(72, x(kr.start));
@@ -398,15 +489,76 @@ export function Timeline({
       }
     });
 
-    // Draw Key Badges cleanly offset past any bar number AND previous key badge so they NEVER overlap!
+    // Finis double-barline marker when videoSettings.endBar is set
+    const endBar = p.videoSettings.endBar;
+    if (endBar && endBar >= 1 && endBar <= grid.downbeats.length) {
+      const finX = x(grid.downbeats[endBar - 1]);
+      if (finX < view.width) {
+        const dimStart = Math.max(72, finX);
+        c.fillStyle = isLight ? "rgba(45,40,34,0.06)" : "rgba(0,0,0,0.22)";
+        c.fillRect(dimStart, 24, view.width - dimStart, h - 24);
+      }
+      if (finX >= 72 && finX <= view.width) {
+        c.save();
+        c.strokeStyle = palette["accent"];
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(finX - 3, 24);
+        c.lineTo(finX - 3, h);
+        c.stroke();
+        c.lineWidth = 3.5;
+        c.beginPath();
+        c.moveTo(finX + 1.5, 24);
+        c.lineTo(finX + 1.5, h);
+        c.stroke();
+        c.fillStyle = palette["accent"];
+        c.beginPath();
+        c.roundRect(finX - 18, 4, 34, 16, 4);
+        c.fill();
+        c.fillStyle = "#FFFFFF";
+        c.font = '700 10px "JetBrains Mono"';
+        c.fillText("FIN", finX - 10, 15.5);
+        c.restore();
+      }
+    }
+
+    // Sticky current key pill pinned at the top-left of the bar ruler when the key start scrolled off-screen!
+    const currentKey = keyAt(p, view.start + 0.01);
+    const currentKeyIdx = sortedKeys.findIndex((k) => k.id === currentKey.id);
+    const currentKeyAnchorX =
+      currentKeyIdx === 0 && grid.downbeats.length > 0
+        ? x(grid.downbeats[0])
+        : x(currentKey.start);
+    const stickyKeyVisible = currentKeyAnchorX < 74;
     let prevKeyBadgeEnd = 72;
+    if (stickyKeyVisible) {
+      const kColor = keyPalette[Math.max(0, currentKeyIdx) % keyPalette.length];
+      const label = `${currentKey.tonic.replaceAll("b", "♭").replaceAll("#", "♯")} ${currentKey.mode === "minor" ? "m" : "M"}`;
+      c.font = '600 11px "JetBrains Mono"';
+      const tw = c.measureText(label).width;
+      const bw = tw + 12;
+      // Match the exact ruler background (bg-0 + active key tint) so scrolling bar numbers hide seamlessly with zero visible patch
+      c.fillStyle = palette["bg-0"];
+      c.fillRect(72, 2.5, bw + 8, 21);
+      c.fillStyle = kColor + (isLight ? "1C" : "24");
+      c.fillRect(72, 2.5, bw + 8, 21);
+      c.fillStyle = kColor;
+      c.beginPath();
+      c.roundRect(76, 4, bw, 16, 4);
+      c.fill();
+      c.fillStyle = "#FFFFFF";
+      c.fillText(label, 82, 15.5);
+      prevKeyBadgeEnd = 76 + bw + 4;
+    }
+
+    // Draw Key Badges cleanly offset past any bar number AND previous key badge so they NEVER overlap!
     sortedKeys.forEach((kr, idx) => {
       const kColor = keyPalette[idx % keyPalette.length];
       const anchorX =
         idx === 0 && grid.downbeats.length > 0
           ? x(grid.downbeats[0])
           : x(kr.start);
-      if (anchorX < 68 || anchorX > view.width) return;
+      if (anchorX < 74 || anchorX > view.width) return;
       const label = `${kr.tonic.replaceAll("b", "♭").replaceAll("#", "♯")} ${kr.mode === "minor" ? "m" : "M"}`;
       c.font = '600 11px "JetBrains Mono"';
       const tw = c.measureText(label).width;
@@ -428,15 +580,21 @@ export function Timeline({
       prevKeyBadgeEnd = bx + tw + 10;
     });
 
-    // Section pills with warm gradient (with live drag/create preview)
+    // Section pills with warm gradient (with non-overlapping live drag/create preview)
     const renderedSections = sectionPreview
       ? sectionPreview.id
-        ? p.sections.map((s) =>
-            s.id === sectionPreview.id
-              ? { ...s, start: sectionPreview.start, end: sectionPreview.end }
-              : s,
-          )
-        : [...p.sections, { id: "__preview__", ...sectionPreview }]
+        ? resolveSections(p.sections, {
+            id: sectionPreview.id,
+            start: sectionPreview.start,
+            end: sectionPreview.end,
+            label: sectionPreview.label,
+          })
+        : resolveSections(p.sections, {
+            id: "__preview__",
+            start: sectionPreview.start,
+            end: sectionPreview.end,
+            label: sectionPreview.label,
+          })
       : p.sections;
     renderedSections.forEach((s) => {
       const sx = x(s.start);
@@ -444,7 +602,8 @@ export function Timeline({
       const isActiveSec =
         sectionPreview?.id === s.id ||
         s.id === "__preview__" ||
-        editingSection?.id === s.id;
+        editingSection?.id === s.id ||
+        (picked?.kind === "section" && picked.id === s.id);
       const sGrad = c.createLinearGradient(sx, 26, sx, 46);
       if (isLight) {
         sGrad.addColorStop(0, isActiveSec ? "rgba(204,90,54,0.28)" : "rgba(204,90,54,0.14)");
@@ -500,7 +659,7 @@ export function Timeline({
       c.fillText("正在加载波形…", 88, 100);
     }
     c.restore();
-  }, [p, peaks, view, theme, gridPreview, sectionPreview, editingSection, noteRowCount]);
+  }, [p, peaks, view, theme, gridPreview, sectionPreview, editingSection, noteRowCount, picked]);
 
   useEffect(() => {
     if (!p) return;
@@ -596,7 +755,7 @@ export function Timeline({
       c.fillStyle = palette["text-1"];
       const symbol = chord.symbol.replaceAll("b", "♭").replaceAll("#", "♯");
       const parts =
-        /^([A-G][b#]?)(m(?!aj)|dim|aug|sus[24]?)?(.*?)(?:\/([A-G][b#]?))?$/.exec(
+        /^([A-G][b#]{0,2})(m(?!aj)|dim|aug|sus[24]?)?(.*?)(?:\/([A-G][b#]{0,2}))?$/.exec(
           chord.symbol,
         );
       const main = (parts ? parts[1] + (parts[2] ?? "") : chord.symbol)
@@ -699,23 +858,19 @@ export function Timeline({
       const isActiveNote =
         notePreview?.id === n.id ||
         n.id === "__note_preview__" ||
-        editingNote?.id === n.id;
-      c.fillStyle = isActiveNote
-        ? isLight
-          ? "rgba(79, 134, 214, 0.28)"
-          : "rgba(96, 154, 238, 0.34)"
-        : isLight
-          ? "rgba(79, 134, 214, 0.14)"
-          : "rgba(96, 154, 238, 0.20)";
+        editingNote?.id === n.id ||
+        (picked?.kind === "note" && picked.id === n.id);
+      const noteColor = NOTE_COLORS[n.kind];
+      c.fillStyle = noteColor + (isActiveNote ? (isLight ? "48" : "57") : isLight ? "24" : "33");
       c.beginPath();
       c.roundRect(nx, ny, nw, 20, 4);
       c.fill();
       if (isActiveNote) {
-        c.strokeStyle = "#4f86d6";
-        c.lineWidth = 1;
+        c.strokeStyle = noteColor;
+        c.lineWidth = 1.5;
         c.stroke();
       }
-      c.fillStyle = "#4f86d6";
+      c.fillStyle = noteColor;
       c.fillRect(nx, ny + 2, 2.5, 16);
       if (nw >= 26) {
         c.save();
@@ -756,7 +911,7 @@ export function Timeline({
     o.roundRect(start, 2, w, 18, 4);
     o.fill();
     o.stroke();
-  }, [p, selected, view, preview, cuePreview, packedNotes, noteRowCount, notePreview, editingNote, theme]);
+  }, [p, selected, view, preview, cuePreview, keyPreview, packedNotes, noteRowCount, notePreview, editingNote, theme, picked]);
 
   useEffect(() => {
     if (!p) return;
@@ -769,7 +924,8 @@ export function Timeline({
       const t = transport.time;
       const sel = selectionBox.current;
       const lp = transport.loop;
-      const drawKey = `${t.toFixed(4)}|${sel ? `${sel[0].toFixed(3)},${sel[1].toFixed(3)}` : ""}|${lp ? `${lp[0].toFixed(3)},${lp[1].toFixed(3)}` : ""}`;
+      const sg = snapGuideRef.current;
+      const drawKey = `${t.toFixed(4)}|${sel ? `${sel[0].toFixed(3)},${sel[1].toFixed(3)}` : ""}|${lp ? `${lp[0].toFixed(3)},${lp[1].toFixed(3)}` : ""}|${sg ? `${sg.t.toFixed(3)}:${sg.label}` : ""}`;
       if (drawKey !== lastKey) {
         lastKey = drawKey;
         c.clearRect(0, 0, view.width, h);
@@ -816,13 +972,33 @@ export function Timeline({
             2.5,
           );
         }
+        const guide = snapGuideRef.current;
+        if (guide) {
+          const gx = x(guide.t);
+          if (gx >= 72 && gx <= view.width) {
+            // Pro DAW magnetic snap guide: crisp luminous vertical beam + top bar:beat pill
+            c.fillStyle = isLight ? "rgba(45,157,136,0.18)" : "rgba(74,210,185,0.22)";
+            c.fillRect(gx - 3, 24, 6, h - 24);
+            c.fillStyle = isLight ? "#228976" : "#4AD2B9";
+            c.fillRect(gx - 0.75, 22, 1.5, h - 22);
+            c.font = '600 10.5px "JetBrains Mono"';
+            const gw = c.measureText(guide.label).width + 10;
+            const pillX = Math.max(74, Math.min(view.width - gw - 2, gx - gw / 2));
+            c.fillStyle = isLight ? "#228976" : "#3BC4AC";
+            c.beginPath();
+            c.roundRect(pillX, 3, gw, 17, 4);
+            c.fill();
+            c.fillStyle = "#FFFFFF";
+            c.fillText(guide.label, pillX + 5, 14.5);
+          }
+        }
         const xx = x(t);
         if (xx >= 72 && xx <= view.width) {
           // Zero shadowBlur for locked 120fps CoreGraphics performance
           c.fillStyle = palette["accent"] + "28";
-          c.fillRect(xx - 2.5, 8, 5, 236);
+          c.fillRect(xx - 2.5, 8, 5, h - 8);
           c.fillStyle = isLight ? palette["accent"] : "#F39C7B";
-          c.fillRect(xx - 0.75, 8, 1.5, 236);
+          c.fillRect(xx - 0.75, 8, 1.5, h - 8);
           c.beginPath();
           c.moveTo(xx - 5, 0);
           c.lineTo(xx + 5, 0);
@@ -914,6 +1090,10 @@ export function Timeline({
     };
 
     const wheel = (e: WheelEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [data-timeline-popover]")) {
+        return;
+      }
       e.preventDefault();
       follow.current = false;
       if (e.metaKey || e.ctrlKey) {
@@ -931,7 +1111,151 @@ export function Timeline({
       el.removeEventListener("wheel", wheel);
     };
   }, [p]);
+  useEffect(() => {
+    if (!picked) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.matches("input,textarea,select") || target.isContentEditable) return;
+      if (e.key === "Escape") setPicked(null);
+      if (e.key !== "Delete" && e.key !== "Backspace") return;
+      e.preventDefault();
+      const { kind, id } = picked;
+      edit((q) => {
+        if (kind === "section") q.sections = q.sections.filter((s) => s.id !== id);
+        else q.annotations = q.annotations.filter((a) => a.id !== id);
+      });
+      setPicked(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [picked, edit]);
   if (!p) return null;
+  const openSectionEditor = (id: string) => {
+    const s = p.sections.find((s) => s.id === id);
+    if (!s) return;
+    setPicked({ kind: "section", id });
+    setEditingSection({ id, label: s.label, x: Math.max(76, Math.min(view.width - 250, x(s.start))) });
+  };
+  const openNoteEditor = (id: string) => {
+    const a = p.annotations.find((a) => a.id === id);
+    if (!a) return;
+    setPicked({ kind: "note", id });
+    setEditingNote({
+      id,
+      text: a.text.trim(),
+      kind: a.kind === "overview" ? "overview" : "custom",
+      x: Math.max(76, Math.min(view.width - 290, x(a.start))),
+    });
+  };
+  const createSectionAt = (raw: number) => {
+    const start = snapTime(p, raw, snap);
+    const nextSec = [...p.sections].sort((a, b) => a.start - b.start).find((sec) => sec.start > start + 0.05);
+    const barDur = (60 / p.grid.bpm) * p.grid.beatsPerBar;
+    const barsAfter = p.grid.downbeats.filter((db) => db > start + 0.05);
+    const defaultEnd = barsAfter[3] ?? barsAfter[0] ?? start + barDur * 4;
+    const end = Math.min(p.meta.durationSec, nextSec ? Math.min(nextSec.start, defaultEnd) : defaultEnd);
+    if (end <= start + 0.1) return;
+    const id = crypto.randomUUID();
+    edit((q) => {
+      q.sections.push({ id, start, end, label: "Verse" });
+      q.sections.sort((a, b) => a.start - b.start);
+    });
+    setPicked({ kind: "section", id });
+    setEditingSection({ id, label: "Verse", x: Math.max(76, Math.min(view.width - 250, x(start))) });
+  };
+  const createNoteAt = (raw: number, kind: NoteKind) => {
+    const start = snapTime(p, raw, snap);
+    const bars = p.grid.downbeats.filter((db) => db > start + 0.05);
+    const fallback = start + Math.max(1.5, (60 / p.grid.bpm) * p.grid.beatsPerBar);
+    // Overviews describe a whole passage, so they default to four bars instead of one.
+    const end = Math.min(p.meta.durationSec, (kind === "overview" ? bars[3] : bars[0]) ?? bars[0] ?? fallback);
+    if (end <= start + 0.1) return;
+    const id = crypto.randomUUID();
+    edit((q) => {
+      q.annotations.push({ id, kind, start, end, text: " ", source: "manual" });
+    });
+    setPicked({ kind: "note", id });
+    setEditingNote({ id, text: "", kind, x: Math.max(76, Math.min(view.width - 290, x(start))) });
+  };
+  const noteAt = (y: number, t: number) => {
+    const row = Math.floor((y - NOTE_BASE_Y) / NOTE_ROW_H);
+    return packedNotes.find((a) => a.row === row && t >= a.start && t <= a.end);
+  };
+  const setNoteKind = (id: string, kind: NoteKind) =>
+    edit((q) => {
+      const target = q.annotations.find((a) => a.id === id);
+      if (target) target.kind = kind;
+    });
+  type MenuItem = "-" | { label: string; run: () => void; danger?: boolean; dot?: string };
+  const later = (fn: () => void) => () => setTimeout(fn, 0);
+  const contextItems = (): MenuItem[] => {
+    const { lane, t, sectionId, noteId } = menu;
+    const addNotes: MenuItem[] = [
+      { label: "在此添加和声解说", dot: NOTE_COLORS.custom, run: later(() => createNoteAt(t, "custom")) },
+      { label: "在此添加段落提示", dot: NOTE_COLORS.overview, run: later(() => createNoteAt(t, "overview")) },
+    ];
+    if (lane === "section") {
+      const add: MenuItem = { label: "在此新建段落", run: later(() => createSectionAt(t)) };
+      if (!sectionId) return [add];
+      return [
+        { label: "重命名段落", run: later(() => openSectionEditor(sectionId)) },
+        add,
+        "-",
+        {
+          label: "删除段落",
+          danger: true,
+          run: () => {
+            edit((q) => {
+              q.sections = q.sections.filter((s) => s.id !== sectionId);
+            });
+            setPicked(null);
+          },
+        },
+      ];
+    }
+    if (lane === "note") {
+      if (!noteId) return addNotes;
+      const kind = packedNotes.find((n) => n.id === noteId)?.kind ?? "custom";
+      const other: NoteKind = kind === "overview" ? "custom" : "overview";
+      return [
+        { label: `编辑${NOTE_KIND_LABEL[kind]}`, run: later(() => openNoteEditor(noteId)) },
+        { label: `改为${NOTE_KIND_LABEL[other]}`, dot: NOTE_COLORS[other], run: () => setNoteKind(noteId, other) },
+        "-",
+        ...addNotes,
+        "-",
+        {
+          label: "删除",
+          danger: true,
+          run: () => {
+            edit((q) => {
+              q.annotations = q.annotations.filter((a) => a.id !== noteId);
+            });
+            setPicked(null);
+          },
+        },
+      ];
+    }
+    if (lane === "chord") {
+      const chordItems: [string, string][] = [
+        ["edit", "编辑和弦"],
+        ["split", "在此处拆分"],
+        ["merge", "合并到下一个"],
+        ["confirm", "标记为已确认"],
+        ["key", "在此处设置转调"],
+      ];
+      return [
+        ...chordItems.map(([action, label]) => ({ label, run: () => onContext(action, t) })),
+        "-",
+        { label: "删除和弦", danger: true, run: () => onContext("delete", t) },
+      ];
+    }
+    return [
+      { label: "从这里播放", run: () => onSeek(t) },
+      { label: "在此处设置转调", run: () => onContext("key", t) },
+      "-",
+      ...addNotes,
+    ];
+  };
   const pointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     (e.currentTarget as HTMLElement).focus({ preventScroll: true });
@@ -964,6 +1288,27 @@ export function Timeline({
       return;
     }
 
+    setPicked(null);
+    setEditingKey(null);
+    const sortedKeyRegions = [...p.keyRegions].sort((a, b) => a.start - b.start);
+    const hitKey = sortedKeyRegions.find((kr, idx) => {
+      if (idx === 0) return false;
+      const kx = x(kr.start);
+      const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
+      if (y < 24) return px >= kx - 8 && px <= kx + 48;
+      return Math.abs(px - kx) <= 6;
+    });
+    if (hitKey && beatMode !== "loop") {
+      drag.current = {
+        kind: "key-move",
+        id: hitKey.id,
+        t: hitKey.start,
+        y,
+        startX: e.clientX,
+      };
+      setKeyPreview({ id: hitKey.id, start: hitKey.start });
+      return;
+    }
     if (y < 24) {
       if (beatMode === "loop") drag.current = { kind: "loop", t, y };
       else onSeek(raw);
@@ -985,6 +1330,8 @@ export function Timeline({
         }
       }
       if (hitEdge) {
+        select([]);
+        setPicked({ kind: "section", id: hitEdge.sec.id });
         drag.current = {
           kind: "section-edge",
           id: hitEdge.sec.id,
@@ -999,6 +1346,8 @@ export function Timeline({
       } else {
         const hitSec = p.sections.find((s) => raw >= s.start && raw <= s.end);
         if (hitSec) {
+          select([]);
+          setPicked({ kind: "section", id: hitSec.id });
           drag.current = {
             kind: "section-move",
             id: hitSec.id,
@@ -1040,6 +1389,8 @@ export function Timeline({
         }
       }
       if (hitEdge) {
+        select([]);
+        setPicked({ kind: "note", id: hitEdge.ann.id });
         drag.current = {
           kind: "note-edge",
           id: hitEdge.ann.id,
@@ -1054,6 +1405,8 @@ export function Timeline({
       } else {
         const hitAnn = rowNotes.find((a) => raw >= a.start && raw <= a.end);
         if (hitAnn) {
+          select([]);
+          setPicked({ kind: "note", id: hitAnn.id });
           drag.current = {
             kind: "note-move",
             id: hitAnn.id,
@@ -1089,12 +1442,11 @@ export function Timeline({
       }
     } else if (y >= 144 && y < 192 && chord) {
       select(e.shiftKey ? [...new Set([...selected, chord.id])] : [chord.id]);
-      seekAndReveal(chord.start);
       const at = time(e.clientX);
       const ds = Math.abs(at - chord.start) * view.pps,
         de = Math.abs(at - chord.end) * view.pps;
       const edge = Math.min(ds, de) < 8 ? (ds <= de ? "start" : "end") : null;
-      if (edge)
+      if (edge) {
         drag.current = {
           kind: "edge",
           id: chord.id,
@@ -1104,6 +1456,9 @@ export function Timeline({
           snapshot: p.chords,
           startX: e.clientX,
         };
+      } else {
+        onSeek(chord.start);
+      }
     } else {
       if (!e.shiftKey) select([]);
       onSeek(t);
@@ -1121,8 +1476,23 @@ export function Timeline({
     setSectionPreview(null);
     const pendingNote = notePreview;
     setNotePreview(null);
+    const pendingKey = keyPreview;
+    setKeyPreview(null);
+    snapGuideRef.current = null;
     selectionBox.current = null;
     if (!d) return;
+    if (d.kind === "key-move") {
+      if (pendingKey && Math.abs(e.clientX - (d.startX ?? 0)) >= 3) {
+        edit((q) => {
+          const target = q.keyRegions.find((k) => k.id === pendingKey.id);
+          if (target) {
+            target.start = pendingKey.start;
+          }
+          q.keyRegions.sort((a, b) => a.start - b.start);
+        });
+      }
+      return;
+    }
     if (d.kind === "note-edge" || d.kind === "note-move") {
       if (
         pendingNote &&
@@ -1137,16 +1507,6 @@ export function Timeline({
             delete target.targetChordId;
           }
         });
-      } else if (d.id && Math.abs(e.clientX - (d.startX ?? 0)) < 3) {
-        // Single-click on a commentary clip opens its inline editor immediately!
-        const target = p.annotations.find((a) => a.id === d.id);
-        if (target) {
-          const popX = Math.max(
-            76,
-            Math.min(view.width - 290, x(target.start)),
-          );
-          setEditingNote({ id: target.id, text: target.text, x: popX });
-        }
       }
       return;
     }
@@ -1167,30 +1527,21 @@ export function Timeline({
           76,
           Math.min(view.width - 290, x(pendingNote.start)),
         );
-        setEditingNote({ id, text: "", x: popX });
+        setPicked({ kind: "note", id });
+        setEditingNote({ id, text: "", kind: "custom", x: popX });
       }
       return;
     }
     if (d.kind === "section-edge" || d.kind === "section-move") {
       if (pendingSec && pendingSec.id && Math.abs(e.clientX - (d.startX ?? 0)) >= 3) {
         edit((q) => {
-          const target = q.sections.find((s) => s.id === pendingSec.id);
-          if (target) {
-            target.start = pendingSec.start;
-            target.end = pendingSec.end;
-          }
-          q.sections.sort((a, b) => a.start - b.start);
+          q.sections = resolveSections(q.sections, {
+            id: pendingSec.id!,
+            start: pendingSec.start,
+            end: pendingSec.end,
+            label: pendingSec.label,
+          });
         });
-      } else if (d.id && Math.abs(e.clientX - (d.startX ?? 0)) < 3) {
-        // Single-click on a section pill opens its inline editor immediately!
-        const target = p.sections.find((s) => s.id === d.id);
-        if (target) {
-          const popX = Math.max(
-            76,
-            Math.min(view.width - 250, x(target.start)),
-          );
-          setEditingSection({ id: target.id, label: target.label, x: popX });
-        }
       }
       return;
     }
@@ -1198,18 +1549,18 @@ export function Timeline({
       if (pendingSec && pendingSec.end - pendingSec.start >= 0.2) {
         const id = crypto.randomUUID();
         edit((q) => {
-          q.sections.push({
+          q.sections = resolveSections(q.sections, {
             id,
             start: pendingSec.start,
             end: pendingSec.end,
             label: pendingSec.label,
           });
-          q.sections.sort((a, b) => a.start - b.start);
         });
         const popX = Math.max(
           76,
           Math.min(view.width - 250, x(pendingSec.start)),
         );
+        setPicked({ kind: "section", id });
         setEditingSection({ id, label: pendingSec.label, x: popX });
       }
       return;
@@ -1244,10 +1595,15 @@ export function Timeline({
         });
       return;
     }
-    if (d.kind === "edge" && Math.abs(e.clientX - d.startX!) >= 3)
+    if (d.kind === "edge" && Math.abs(e.clientX - d.startX!) >= 3) {
+      const chordSnap: Snap = snap === "Off" ? "Beat" : snap;
+      const edgeT = e.altKey
+        ? time(e.clientX)
+        : snapTime(p, time(e.clientX), chordSnap);
       edit((q) => {
-        q.chords = rollBoundary(q.chords, d.id!, d.edge!, t);
+        q.chords = rollBoundary(q.chords, d.id!, d.edge!, edgeT);
       });
+    }
     if (d.kind === "loop" && end > start) transport.loop = [start, end];
     if (d.kind === "select" && end > start)
       select(
@@ -1285,8 +1641,8 @@ export function Timeline({
           <table className="chord-list w-full border-collapse text-[14px]">
             <thead className="sticky top-0 z-10 bg-bg-1 text-[12.5px] font-medium text-text-3 shadow-[0_1px_0_var(--border)]">
               <tr className="border-b border-border">
-                <th className="px-3.5 py-2 text-left font-medium">开始 / 秒</th>
-                <th className="px-2.5 py-2 text-left font-medium">结束 / 秒</th>
+                <th className="px-3.5 py-2 text-left font-medium">起点</th>
+                <th className="px-2.5 py-2 text-left font-medium">终点</th>
                 <th className="px-2.5 py-2 text-left font-medium">和弦</th>
                 <th className="px-2.5 py-2 text-left font-medium">级数</th>
                 <th className="px-2.5 py-2 text-left font-medium">调性</th>
@@ -1334,10 +1690,10 @@ export function Timeline({
                     )}
                   >
                     <td className="px-3 py-1 font-mono text-[12px] tabular-nums text-text-2">
-                      {chord.start.toFixed(chord.end - chord.start < 0.1 ? 3 : 2)}
+                      {barBeatLabel(p, chord.start)}
                     </td>
                     <td className="px-2.5 py-1 font-mono text-[12px] tabular-nums text-text-2">
-                      {chord.end.toFixed(chord.end - chord.start < 0.1 ? 3 : 2)}
+                      {barBeatLabel(p, chord.end)}
                     </td>
                     <td className="px-2.5 py-1">
                       <span className="inline-flex items-center gap-2">
@@ -1437,6 +1793,7 @@ export function Timeline({
               <option value="single">单拍调整</option>
               <option value="ripple">后续联动</option>
               <option value="stretch">局部伸缩</option>
+              <option value="tail-stretch">后续伸缩</option>
               <option value="loop">框选循环</option>
             </Select>
           </label>
@@ -1468,6 +1825,39 @@ export function Timeline({
               ))}
             </Select>
           </label>
+          <Button
+            variant="ghost"
+            size="xs"
+            title="将所有和弦起止时间对齐到最近拍点（消除识别偏移）"
+            onClick={() => {
+              const targetSnap: Snap = snap === "Off" ? "Beat" : snap;
+              edit((q) => {
+                const snapped = q.chords
+                  .map((c) => ({
+                    ...c,
+                    start: snapTime(q, c.start, targetSnap),
+                    end: snapTime(q, c.end, targetSnap),
+                  }))
+                  .filter((c) => c.end > c.start + 0.02)
+                  .sort((a, b) => a.start - b.start);
+                // Ensure strict non-overlapping continuity
+                for (let i = 1; i < snapped.length; i++) {
+                  if (snapped[i].start < snapped[i - 1].end) {
+                    snapped[i].start = snapped[i - 1].end;
+                  }
+                }
+                q.chords = snapped.filter((c) => c.end > c.start + 0.02);
+                // Also snap key-change modulation boundaries to the beat grid
+                const sortedKeys = [...q.keyRegions].sort((a, b) => a.start - b.start);
+                for (let i = 1; i < sortedKeys.length; i++) {
+                  sortedKeys[i].start = snapTime(q, sortedKeys[i].start, targetSnap);
+                }
+                q.keyRegions = sortedKeys.sort((a, b) => a.start - b.start);
+              });
+            }}
+          >
+            对齐节拍
+          </Button>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -1551,12 +1941,24 @@ export function Timeline({
             aria-label="和弦时间轴"
             style={{ height: h }}
             onContextMenu={(e) => {
-              contextTime.current = time(e.clientX);
-              const c = p.chords.find(
-                (c) =>
-                  c.start <= contextTime.current && c.end > contextTime.current,
-              );
-              if (c) select([c.id]);
+              const t = time(e.clientX);
+              const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+              contextTime.current = t;
+              setEditingNote(null);
+              setEditingSection(null);
+              if (y >= 24 && y < 48) {
+                const s = p.sections.find((s) => t >= s.start && t <= s.end);
+                if (s) setPicked({ kind: "section", id: s.id });
+                setMenu({ lane: "section", t, sectionId: s?.id });
+              } else if (y >= NOTE_BASE_Y) {
+                const ann = noteAt(y, t);
+                if (ann) setPicked({ kind: "note", id: ann.id });
+                setMenu({ lane: "note", t, noteId: ann?.id });
+              } else if (y >= 144 && y < 220) {
+                const c = p.chords.find((c) => c.start <= t && c.end > t);
+                if (c && !selected.includes(c.id)) select([c.id]);
+                setMenu({ lane: "chord", t });
+              } else setMenu({ lane: "other", t });
             }}
             onPointerDown={pointerDown}
             onPointerMove={(e) => {
@@ -1569,18 +1971,31 @@ export function Timeline({
                     a.row === rowIdx && rawTime >= a.start && rawTime <= a.end,
                 );
                 e.currentTarget.title = hitNote
-                  ? `解说：${hitNote.text} (${hitNote.start.toFixed(2)}–${hitNote.end.toFixed(2)}s)`
-                  : "双击或拖动新建解说 · 拖动边缘可调时长（重叠自动换行）";
+                  ? `${NOTE_KIND_LABEL[hitNote.kind]}：${hitNote.text} · 单击选中拖动，双击编辑，右键更多`
+                  : "双击或拖动新建和声解说 · 右键可添加段落提示";
               } else {
                 const hovered = p.chords.find(
                   (c) => rawTime >= c.start && rawTime < c.end,
                 );
                 e.currentTarget.title = hovered
-                  ? `${hovered.symbol} · ${analyze(hovered, keyAt(p, hovered.start)).roman} · ${hovered.start.toFixed(3)}–${hovered.end.toFixed(3)} 秒`
+                  ? `${hovered.symbol} · ${analyze(hovered, keyAt(p, hovered.start)).roman} · ${barBeatLabel(p, hovered.start)}–${barBeatLabel(p, hovered.end)}`
                   : "";
               }
               const d = drag.current;
               if (!d) {
+                const sortedKeyRegions = [...p.keyRegions].sort((a, b) => a.start - b.start);
+                const stageLeft = e.currentTarget.getBoundingClientRect().left;
+                const hoverKey = sortedKeyRegions.find((kr, idx) => {
+                  if (idx === 0) return false;
+                  const kx = x(kr.start);
+                  const px = e.clientX - stageLeft;
+                  if (oy < 24) return px >= kx - 8 && px <= kx + 48;
+                  return Math.abs(px - kx) <= 6;
+                });
+                if (hoverKey) {
+                  e.currentTarget.style.cursor = "ew-resize";
+                  return;
+                }
                 if (oy >= 24 && oy < 48) {
                   let cur = "crosshair";
                   for (const sec of p.sections) {
@@ -1622,7 +2037,20 @@ export function Timeline({
                 return;
               }
               const t = e.altKey ? rawTime : snapTime(p, rawTime, snap);
-              if (d.kind === "note-edge") {
+              if (d.kind === "key-move") {
+                const snapped = Math.max(
+                  0.05,
+                  Math.min(
+                    p.meta.durationSec - 0.1,
+                    snapTime(p, rawTime, "Beat"),
+                  ),
+                );
+                setKeyPreview({ id: d.id!, start: snapped });
+                snapGuideRef.current = {
+                  t: snapped,
+                  label: barBeatLabel(p, snapped),
+                };
+              } else if (d.kind === "note-edge") {
                 const start =
                   d.edge === "start"
                     ? Math.max(0, Math.min((d.secEnd ?? 0) - 0.2, t))
@@ -1634,6 +2062,8 @@ export function Timeline({
                         Math.max((d.secStart ?? 0) + 0.2, t),
                       )
                     : (d.secEnd ?? 0);
+                const snappedT = d.edge === "start" ? start : end;
+                snapGuideRef.current = { t: snappedT, label: barBeatLabel(p, snappedT) };
                 setNotePreview({
                   id: d.id,
                   start,
@@ -1652,6 +2082,7 @@ export function Timeline({
                   0,
                   Math.min(p.meta.durationSec - dur, start),
                 );
+                snapGuideRef.current = { t: clampedStart, label: barBeatLabel(p, clampedStart) };
                 setNotePreview({
                   id: d.id,
                   start: clampedStart,
@@ -1661,6 +2092,7 @@ export function Timeline({
               } else if (d.kind === "note-create") {
                 const start = Math.min(d.t, t);
                 const end = Math.max(d.t, t);
+                snapGuideRef.current = { t, label: barBeatLabel(p, t) };
                 if (end - start >= 0.1) {
                   setNotePreview({ start, end, text: "新解说…" });
                 }
@@ -1676,6 +2108,8 @@ export function Timeline({
                         Math.max((d.secStart ?? 0) + 0.2, t),
                       )
                     : (d.secEnd ?? 0);
+                const snappedT = d.edge === "start" ? start : end;
+                snapGuideRef.current = { t: snappedT, label: barBeatLabel(p, snappedT) };
                 setSectionPreview({
                   id: d.id,
                   start,
@@ -1694,6 +2128,7 @@ export function Timeline({
                   0,
                   Math.min(p.meta.durationSec - dur, start),
                 );
+                snapGuideRef.current = { t: clampedStart, label: barBeatLabel(p, clampedStart) };
                 setSectionPreview({
                   id: d.id,
                   start: clampedStart,
@@ -1703,6 +2138,7 @@ export function Timeline({
               } else if (d.kind === "section-create") {
                 const start = Math.min(d.t, t);
                 const end = Math.max(d.t, t);
+                snapGuideRef.current = { t, label: barBeatLabel(p, t) };
                 if (end - start >= 0.1) {
                   setSectionPreview({ start, end, label: "Verse" });
                 }
@@ -1718,6 +2154,7 @@ export function Timeline({
                   nextStart = Math.round(best * 1000) / 1000;
                 }
                 setCuePreview({ id: d.id!, start: nextStart });
+                snapGuideRef.current = { t: nextStart, label: barBeatLabel(p, nextStart) };
               } else if (d.kind === "beat")
                 setGridPreview(
                   dragBeat(
@@ -1731,8 +2168,12 @@ export function Timeline({
               else if (
                 d.kind === "edge" &&
                 Math.abs(e.clientX - d.startX!) >= 3
-              )
-                setPreview(rollBoundary(d.snapshot!, d.id!, d.edge!, t));
+              ) {
+                const chordSnap: Snap = snap === "Off" ? "Beat" : snap;
+                const edgeT = e.altKey ? rawTime : snapTime(p, rawTime, chordSnap);
+                setPreview(rollBoundary(d.snapshot!, d.id!, d.edge!, edgeT));
+                snapGuideRef.current = { t: edgeT, label: barBeatLabel(p, edgeT) };
+              }
               else if (d.kind === "select") selectionBox.current = [d.t, t];
               else if (d.kind === "loop" && t !== d.t)
                 transport.loop = [Math.min(d.t, t), Math.max(d.t, t)];
@@ -1743,95 +2184,194 @@ export function Timeline({
               setGridPreview(null);
               setPreview(null);
               setCuePreview(null);
+              setKeyPreview(null);
               setSectionPreview(null);
               setNotePreview(null);
+              snapGuideRef.current = null;
               selectionBox.current = null;
             }}
             onDoubleClick={(e) => {
               const raw = time(e.clientX);
               const t = snapTime(p, raw, snap),
                 y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-              if (y < 24) onSeek(t);
-              else if (y < 48) {
-                const s = p.sections.find((s) => s.start <= raw && s.end >= raw);
-                if (s) {
-                  const popX = Math.max(
-                    76,
-                    Math.min(view.width - 250, x(s.start)),
-                  );
-                  setEditingSection({ id: s.id, label: s.label, x: popX });
-                } else {
-                  // Double-click empty space in 段落 lane: create a new section & open inline editor!
-                  const start = snapTime(p, raw, snap);
-                  const nextSec = [...p.sections]
-                    .sort((a, b) => a.start - b.start)
-                    .find((sec) => sec.start > start + 0.05);
-                  const barDur = (60 / p.grid.bpm) * p.grid.beatsPerBar;
-                  const barsAfter = p.grid.downbeats.filter((db) => db > start + 0.05);
-                  const defaultEnd = barsAfter[3] ?? barsAfter[0] ?? start + barDur * 4;
-                  const end = Math.min(
-                    p.meta.durationSec,
-                    nextSec ? Math.min(nextSec.start, defaultEnd) : defaultEnd,
-                  );
-                  if (end > start + 0.1) {
-                    const id = crypto.randomUUID();
-                    edit((q) => {
-                      q.sections.push({ id, start, end, label: "Verse" });
-                      q.sections.sort((a, b) => a.start - b.start);
-                    });
-                    const popX = Math.max(
-                      76,
-                      Math.min(view.width - 250, x(start)),
-                    );
-                    setEditingSection({ id, label: "Verse", x: popX });
-                  }
-                }
-              } else if (y >= NOTE_BASE_Y) {
-                const rowIdx = Math.floor((y - NOTE_BASE_Y) / NOTE_ROW_H);
-                const ann = packedNotes.find(
-                  (a) => a.row === rowIdx && a.start <= raw && a.end >= raw,
+              if (y < 24) {
+                const sortedKeys = [...p.keyRegions].sort((a, b) => a.start - b.start);
+                const nearKey = sortedKeys.find(
+                  (kr) => Math.abs(x(kr.start) - x(raw)) <= 36,
                 );
-                if (ann) {
-                  const popX = Math.max(
-                    76,
-                    Math.min(view.width - 290, x(ann.start)),
-                  );
-                  setEditingNote({ id: ann.id, text: ann.text, x: popX });
-                } else {
-                  // Double-click empty space in 解说 lane: create a new standalone commentary clip!
-                  const start = snapTime(p, raw, snap);
-                  const nextBar = p.grid.downbeats.find((db) => db > start + 0.05);
-                  const end = Math.min(
-                    p.meta.durationSec,
-                    nextBar ?? start + Math.max(1.5, (60 / p.grid.bpm) * p.grid.beatsPerBar),
-                  );
-                  if (end > start + 0.1) {
-                    const id = crypto.randomUUID();
-                    edit((q) => {
-                      q.annotations.push({
-                        id,
-                        kind: "custom",
-                        start,
-                        end,
-                        text: " ",
-                        source: "manual",
-                      });
-                    });
-                    const popX = Math.max(
-                      76,
-                      Math.min(view.width - 290, x(start)),
-                    );
-                    setEditingNote({ id, text: "", x: popX });
-                  }
-                }
+                const barSnap = snapTime(p, raw, "Bar");
+                const targetStart = nearKey ? nearKey.start : barSnap;
+                const popX = Math.max(
+                  76,
+                  Math.min(view.width - 240, x(targetStart)),
+                );
+                setEditingSection(null);
+                setEditingNote(null);
+                setEditingKey({
+                  id: nearKey?.id,
+                  start: targetStart,
+                  text: nearKey
+                    ? `${nearKey.tonic}${nearKey.mode === "minor" ? "m" : ""}`
+                    : "",
+                  x: popX,
+                });
+              } else if (y < 48) {
+                const s = p.sections.find((s) => s.start <= raw && s.end >= raw);
+                if (s) openSectionEditor(s.id);
+                else createSectionAt(raw);
+              } else if (y >= NOTE_BASE_Y) {
+                const ann = noteAt(y, raw);
+                if (ann) openNoteEditor(ann.id);
+                else createNoteAt(raw, "custom");
               } else onInput("", t);
             }}
           >
             <canvas ref={base} />
             <canvas ref={content} />
             <canvas ref={head} />
+            {editingKey && (
+              <div
+                data-timeline-popover
+                className="absolute top-[26px] z-30 w-[232px] rounded-lg border border-border-strong bg-bg-1 p-2 shadow-popover"
+                style={{ left: editingKey.x }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => e.stopPropagation()}
+              >
+                <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-text-2">
+                  <span>
+                    {editingKey.id ? "编辑转调" : "新增转调"} ·{" "}
+                    <span className="font-mono text-accent">
+                      {barBeatLabel(p, editingKey.start)}
+                    </span>
+                  </span>
+                </div>
+                <input
+                  autoFocus
+                  aria-label="转调调性"
+                  placeholder="如 Eb、Ab、Cm、F#m"
+                  className="mb-2 h-7 w-full rounded-md border border-border-strong bg-bg-0 px-2 font-mono text-[12px] text-text-1 outline-none focus:border-accent"
+                  value={editingKey.text}
+                  onChange={(e) =>
+                    setEditingKey((cur) =>
+                      cur ? { ...cur, text: e.target.value } : null,
+                    )
+                  }
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      const rawText = editingKey.text.trim();
+                      if (!rawText && editingKey.id) {
+                        edit((q) => {
+                          if (q.keyRegions.length > 1) {
+                            q.keyRegions = q.keyRegions.filter(
+                              (k) => k.id !== editingKey.id,
+                            );
+                          }
+                        });
+                        setEditingKey(null);
+                        return;
+                      }
+                      const parsed = parseKeyInput(rawText);
+                      if (!parsed) return;
+                      edit((q) => {
+                        if (editingKey.id) {
+                          const target = q.keyRegions.find(
+                            (k) => k.id === editingKey.id,
+                          );
+                          if (target) {
+                            target.tonic = parsed.tonic;
+                            target.mode = parsed.mode;
+                          }
+                        } else {
+                          const existing = q.keyRegions.find(
+                            (k) => Math.abs(k.start - editingKey.start) < 0.05,
+                          );
+                          if (existing) {
+                            existing.tonic = parsed.tonic;
+                            existing.mode = parsed.mode;
+                          } else {
+                            q.keyRegions.push({
+                              id: crypto.randomUUID(),
+                              start: editingKey.start,
+                              tonic: parsed.tonic,
+                              mode: parsed.mode,
+                            });
+                            q.keyRegions.sort((a, b) => a.start - b.start);
+                          }
+                        }
+                      });
+                      setEditingKey(null);
+                    } else if (e.key === "Escape") {
+                      setEditingKey(null);
+                    }
+                  }}
+                />
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[10px] text-text-3">
+                    拖动调性可按拍微调
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className="rounded-md px-2 py-1 text-[11px] text-text-2 hover:bg-bg-2"
+                      onClick={() => setEditingKey(null)}
+                    >
+                      取消
+                    </button>
+                    <button
+                      type="button"
+                      disabled={
+                        editingKey.text.trim() !== "" &&
+                        !parseKeyInput(editingKey.text)
+                      }
+                      className="rounded-md bg-accent px-2.5 py-1 text-[11px] font-medium text-white hover:brightness-110 disabled:opacity-40"
+                      onClick={() => {
+                        const rawText = editingKey.text.trim();
+                        if (!rawText && editingKey.id) {
+                          edit((q) => {
+                            if (q.keyRegions.length > 1) {
+                              q.keyRegions = q.keyRegions.filter(
+                                (k) => k.id !== editingKey.id,
+                              );
+                            }
+                          });
+                          setEditingKey(null);
+                          return;
+                        }
+                        const parsed = parseKeyInput(rawText);
+                        if (!parsed) return;
+                        edit((q) => {
+                          if (editingKey.id) {
+                            const target = q.keyRegions.find(
+                              (k) => k.id === editingKey.id,
+                            );
+                            if (target) {
+                              target.tonic = parsed.tonic;
+                              target.mode = parsed.mode;
+                            }
+                          } else {
+                            q.keyRegions.push({
+                              id: crypto.randomUUID(),
+                              start: editingKey.start,
+                              tonic: parsed.tonic,
+                              mode: parsed.mode,
+                            });
+                            q.keyRegions.sort((a, b) => a.start - b.start);
+                          }
+                        });
+                        setEditingKey(null);
+                      }}
+                    >
+                      确定
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
             {editingSection && (
               <div
+                data-timeline-popover
                 className="absolute top-[48px] z-30 w-[238px] rounded-lg border border-border-strong bg-bg-1 p-2 shadow-popover"
                 style={{ left: editingSection.x }}
                 onPointerDown={(e) => e.stopPropagation()}
@@ -1839,19 +2379,6 @@ export function Timeline({
               >
                 <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-text-2">
                   <span>编辑段落名称</span>
-                  <button
-                    type="button"
-                    className="text-[11px] text-red-400 hover:text-red-300"
-                    onClick={() => {
-                      const id = editingSection.id;
-                      edit((q) => {
-                        q.sections = q.sections.filter((s) => s.id !== id);
-                      });
-                      setEditingSection(null);
-                    }}
-                  >
-                    删除
-                  </button>
                 </div>
                 <input
                   autoFocus
@@ -1863,7 +2390,8 @@ export function Timeline({
                     })
                   }
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                    if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
                       const label = editingSection.label.trim();
                       if (label) {
@@ -1931,42 +2459,45 @@ export function Timeline({
             )}
             {editingNote && (
               <div
+                data-timeline-popover
                 className="absolute bottom-[28px] z-30 w-[280px] rounded-lg border border-border-strong bg-bg-1 p-2.5 shadow-popover"
                 style={{ left: editingNote.x }}
                 onPointerDown={(e) => e.stopPropagation()}
                 onDoubleClick={(e) => e.stopPropagation()}
               >
                 <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-text-2">
-                  <span>编辑和声解说</span>
-                  <button
-                    type="button"
-                    className="text-[11px] text-red-400 hover:text-red-300"
-                    onClick={() => {
-                      const id = editingNote.id;
-                      edit((q) => {
-                        q.annotations = q.annotations.filter((a) => a.id !== id);
-                      });
-                      setEditingNote(null);
-                    }}
-                  >
-                    删除
-                  </button>
+                  <div className="flex rounded-md border border-border bg-bg-0 p-0.5">
+                    {(["custom", "overview"] as const).map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => {
+                          setNoteKind(editingNote.id, k);
+                          setEditingNote({ ...editingNote, kind: k });
+                        }}
+                        className={cn(
+                          "flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] transition",
+                          editingNote.kind === k ? "bg-bg-2 text-text-1" : "text-text-3 hover:text-text-2",
+                        )}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: NOTE_COLORS[k] }} />
+                        {NOTE_KIND_LABEL[k]}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <textarea
                   autoFocus
                   rows={3}
                   maxLength={220}
-                  placeholder="输入和声解说（Enter 确认 · Shift+Enter 换行）…"
+                  placeholder={editingNote.kind === "overview" ? "整页提示，例如调性色彩、段落结构（Enter 确认）…" : "输入和声解说（Enter 确认 · Shift+Enter 换行）…"}
                   value={editingNote.text}
                   onChange={(e) =>
                     setEditingNote({ ...editingNote, text: e.target.value })
                   }
                   onKeyDown={(e) => {
-                    if (
-                      e.key === "Enter" &&
-                      !e.shiftKey &&
-                      !e.nativeEvent.isComposing
-                    ) {
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                    if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
                       const text = editingNote.text.trim();
                       const id = editingNote.id;
@@ -2051,28 +2582,30 @@ export function Timeline({
           </div>
         </ContextMenu.Trigger>
         <ContextMenu.Portal>
-          <ContextMenu.Content className="menu z-50 min-w-[164px] rounded-lg border border-border-strong bg-bg-1 p-1 shadow-popover">
-            {[
-              ["edit", "编辑"],
-              ["delete", "删除"],
-              ["split", "在此处拆分"],
-              ["merge", "合并到下一个"],
-              ["confirm", "标记为已确认"],
-              ["key", "在此处设置转调"],
-            ].map(([action, label]) => (
-              <ContextMenu.Item
-                key={action}
-                onSelect={() => onContext(action, contextTime.current)}
-                className={cn(
-                  "cursor-pointer rounded-md px-2.5 py-1.5 text-[12px] outline-none transition",
-                  action === "delete"
-                    ? "text-red-400 data-[highlighted]:bg-red-500/15"
-                    : "text-text-1 data-[highlighted]:bg-bg-2",
-                )}
-              >
-                {label}
-              </ContextMenu.Item>
-            ))}
+          <ContextMenu.Content
+            onCloseAutoFocus={(e) => e.preventDefault()}
+            className="menu z-50 min-w-[164px] rounded-lg border border-border-strong bg-bg-1 p-1 shadow-popover">
+            {contextItems().map((item, i) =>
+              item === "-" ? (
+                <ContextMenu.Separator key={i} className="mx-1 my-1 h-px bg-border" />
+              ) : (
+                <ContextMenu.Item
+                  key={item.label}
+                  onSelect={item.run}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[12px] outline-none transition",
+                    item.danger
+                      ? "text-red-400 data-[highlighted]:bg-red-500/15"
+                      : "text-text-1 data-[highlighted]:bg-bg-2",
+                  )}
+                >
+                  {item.dot && (
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: item.dot }} />
+                  )}
+                  {item.label}
+                </ContextMenu.Item>
+              ),
+            )}
           </ContextMenu.Content>
         </ContextMenu.Portal>
       </ContextMenu.Root>

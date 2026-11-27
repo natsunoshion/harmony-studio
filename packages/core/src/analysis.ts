@@ -100,6 +100,7 @@ export function analyze(
           !aug &&
           intervals.includes(4) &&
           (!seventh || dom) &&
+          !(key.mode === "major" && relative === 0 && !dom) &&
           mod(relative - n) === 7) ||
           (dim && !half && mod(relative - n) === 11)),
     );
