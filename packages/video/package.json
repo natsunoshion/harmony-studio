@@ -1,0 +1,25 @@
+{
+  "name": "@harmony/video",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "studio": "remotion studio src/entry.tsx --port 3001"
+  },
+  "dependencies": {
+    "@harmony/core": "workspace:*",
+    "@harmony/ui": "workspace:*",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "4.0.543",
+    "@remotion/fonts": "4.0.543",
+    "@remotion/noise": "4.0.543",
+    "tonal": "^6.4.2"
+  },
+  "devDependencies": {
+    "@remotion/cli": "4.0.543"
+  }
+}

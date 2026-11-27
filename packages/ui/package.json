@@ -1,0 +1,14 @@
+{
+  "name": "@harmony/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "dependencies": {
+    "@harmony/core": "workspace:*",
+    "react": "^18.3.1",
+    "tonal": "^6.4.2"
+  }
+}

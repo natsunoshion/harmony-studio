@@ -1,0 +1,679 @@
+.standard-video {
+  position: absolute;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: top left;
+  overflow: hidden;
+  background: #242e3a;
+  color: #f4f0e8;
+  font-family: "Harmony Inter", "Harmony Sans Chinese", sans-serif;
+  font-synthesis: none;
+}
+.standard-video * {
+  box-sizing: border-box;
+}
+.standard-backdrop,
+.standard-backdrop-blur,
+.standard-backdrop-enlarged,
+.standard-shade {
+  position: absolute;
+  inset: 0;
+}
+.standard-backdrop-blur {
+  filter: blur(55px);
+}
+.standard-backdrop-enlarged {
+  transform: scale(1.24);
+}
+.standard-backdrop-enlarged > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.standard-cover-colors {
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(ellipse at 12% 25%, #a0b5c4, transparent 65%),
+    radial-gradient(ellipse at 95% 90%, #bd917c, transparent 60%),
+    linear-gradient(140deg, #596979, #1f3545);
+}
+.standard-shade {
+  background: linear-gradient(90deg, #101c3044, #18212e77 55%, #101621aa);
+}
+.standard-header {
+  position: absolute;
+  left: 90px;
+  right: 90px;
+  top: 66px;
+  display: flex;
+  justify-content: space-between;
+  color: #eee9dfb3;
+  font-size: 21px;
+  letter-spacing: 3px;
+}
+.standard-header i {
+  font-style: normal;
+  margin: 0 20px;
+  opacity: 0.5;
+}
+.standard-album {
+  position: absolute;
+  left: 90px;
+  top: 184px;
+  width: 500px;
+}
+.standard-cover {
+  width: 480px;
+  height: 480px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.standard-cover > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 14px;
+}
+.standard-vinyl {
+  width: 470px;
+  height: 470px;
+  border-radius: 50%;
+  border: 2px solid #b9c8cf55;
+  background: repeating-radial-gradient(
+    circle,
+    #1a2028 0px,
+    #353c45 1px,
+    #171d26 3px,
+    #222a34 5px
+  );
+  box-shadow: inset 0 0 35px #000b;
+  position: relative;
+}
+.standard-vinyl:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 20deg,
+    transparent,
+    #eef5ff18 8%,
+    transparent 18%,
+    transparent 48%,
+    #eef5ff20 60%,
+    transparent 70%
+  );
+}
+.standard-vinyl-label {
+  position: absolute;
+  inset: 145px;
+  border-radius: 50%;
+  background: #a7b6b8;
+  color: #2a404b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 6px #131d28;
+}
+.standard-vinyl-label span {
+  font-family: "Harmony Chinese", serif;
+  font-size: 56px;
+}
+.standard-vinyl-label i {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #18232c;
+  top: 82px;
+  left: 82px;
+}
+.standard-album h1 {
+  font-family: "Harmony Chinese", serif;
+  font-weight: 500;
+  letter-spacing: 3px;
+  font-size: 43px;
+  line-height: 1.3;
+  margin: 40px 0 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.standard-album p {
+  font-size: 21px;
+  color: #eee9dfa6;
+  margin: 0;
+  letter-spacing: 2px;
+}
+.standard-wave {
+  height: 85px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 24px;
+  width: 480px;
+  overflow: hidden;
+}
+.standard-wave i {
+  width: 4px;
+  flex-shrink: 0;
+  border-radius: 2px;
+  background: #e7e9df;
+}
+.standard-clock {
+  width: 480px;
+  color: rgba(255, 250, 242, 0.62);
+  font-family: "Harmony Inter", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.standard-clock-track {
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.standard-clock-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff, #ece8e1);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
+}
+.standard-clock-times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.standard-piano-case {
+  position: relative;
+  width: 480px;
+  height: 106px;
+  background: #15222c88;
+  border: 1px solid #ffffff22;
+  border-radius: 14px;
+  margin-top: 22px;
+  overflow: hidden;
+}
+.standard-piano-inner {
+  position: absolute;
+  width: 1100px;
+  height: 150px;
+  transform: scale(0.7);
+  transform-origin: 0 0;
+  left: -145px;
+  top: 0;
+}
+.standard-piano-inner span {
+  display: none;
+}
+.standard-analysis {
+  position: absolute;
+  left: 700px;
+  top: 175px;
+  width: 1120px;
+}
+.standard-header-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+/* Liquid glass: clear centre, the backdrop shows through brighter and more saturated, and all
+   the definition lives in a double specular rim (strong top-left, weaker bottom-right).
+   No blur in backdrop-filter: the backdrop is pre-blurred, and colour-only filters stay cheap. */
+.standard-glass {
+  position: relative;
+  background: rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: saturate(1.8) brightness(1.18);
+  backdrop-filter: saturate(1.8) brightness(1.18);
+  box-shadow:
+    inset 2px 2px 1px -1px rgba(255, 255, 255, 0.8),
+    inset -1.5px -1.5px 1px -1px rgba(255, 255, 255, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    inset 0 0 22px rgba(255, 255, 255, 0.09),
+    0 10px 28px rgba(0, 0, 0, 0.16);
+}
+.standard-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.04) 28%,
+    transparent 46%
+  );
+  pointer-events: none;
+}
+.standard-key-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 22px;
+  border-radius: 999px;
+  color: #fbf7ef;
+}
+.standard-mod-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(224, 122, 88, 0.85), rgba(204, 90, 54, 0.85));
+  border: 1px solid rgba(255, 226, 210, 0.45);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  box-shadow: 0 8px 24px rgba(204, 90, 54, 0.38);
+}
+.standard-section-label {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 28px;
+  font-size: 19px;
+  font-weight: 600;
+  color: #f4efe6e8;
+  letter-spacing: 2px;
+}
+.standard-section-title {
+  flex-shrink: 0;
+  font-family: "Harmony Chinese", serif;
+  font-weight: 500;
+  line-height: 1;
+}
+.standard-section-rule {
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.standard-page-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 16px;
+  border-radius: 999px;
+  font-family: "Harmony Mono", monospace;
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1;
+  color: #f7f2e9;
+}
+.standard-page-pill em {
+  font-style: normal;
+  opacity: 0.45;
+}
+.standard-page-ticks {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+}
+.standard-page-ticks i {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.standard-page-ticks i.is-past {
+  background: rgba(255, 255, 255, 0.5);
+}
+.standard-page-ticks i.is-on {
+  height: 8px;
+  background: #fffaf0;
+  box-shadow: 0 0 8px rgba(255, 250, 240, 0.7);
+}
+.standard-score {
+  height: 392px;
+  border-bottom: none;
+}
+.standard-score-frame {
+  margin-top: 12px;
+  height: 350px;
+  border-radius: 28px;
+  padding: 4px 14px 4px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.standard-score-frame > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.standard-progression {
+  margin-top: 32px;
+}
+.standard-chord-scroll {
+  position: relative;
+  height: 142px;
+  overflow: hidden;
+  margin-top: 14px;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 3%,
+    #000 96%,
+    transparent
+  );
+}
+.standard-chord-cell {
+  position: absolute;
+  top: 14px;
+  height: 112px;
+  border-radius: 16px;
+  overflow: hidden;
+  padding: 12px 14px 0 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 4px;
+  color: #fffaf2;
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.08) 40%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  box-shadow:
+    inset 2px 2px 1px -1px rgba(255, 255, 255, 0.75),
+    inset -1.5px -1.5px 1px -1px rgba(255, 255, 255, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    inset 0 0 18px rgba(255, 255, 255, 0.07),
+    0 8px 20px rgba(0, 0, 0, 0.14);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3);
+}
+.standard-chord-cell.is-past {
+  opacity: 0.45;
+}
+.standard-chord-cell.is-active {
+  color: #1d1916;
+  text-shadow: none;
+  background: linear-gradient(180deg, #ffffff 0%, #f5f2ed 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 1),
+    0 14px 32px rgba(0, 0, 0, 0.28),
+    0 0 36px color-mix(in srgb, var(--fn) 55%, transparent);
+}
+.standard-chord-played {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--fn) 10%, transparent),
+    color-mix(in srgb, var(--fn) 24%, transparent)
+  );
+}
+.standard-chord-fn {
+  position: absolute;
+  left: 18px;
+  right: 14px;
+  bottom: 10px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--fn);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--fn) 70%, transparent);
+}
+.standard-chord-cell.is-narrow .standard-chord-fn {
+  left: 10px;
+  right: 8px;
+}
+.standard-chord-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+}
+.standard-chord-cell .chord-symbol {
+  font-size: 32px !important;
+  font-weight: 700;
+  color: inherit;
+  line-height: 1.08;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+}
+.standard-chord-cell .chord-symbol .bass {
+  opacity: 0.7;
+}
+/* Auto-wrap extension/bass cleanly onto a second line on narrow chords — uniform size, zero clipping! */
+.standard-chord-cell.is-narrow .chord-symbol {
+  font-size: 27px !important;
+  flex-wrap: wrap;
+  row-gap: 1px;
+  letter-spacing: -0.03em;
+}
+.standard-chord-cell.is-narrow .chord-symbol sup {
+  font-size: 0.62em;
+  vertical-align: baseline;
+  margin-left: 1px;
+}
+.standard-roman-cell {
+  position: relative;
+  margin-top: auto;
+  margin-bottom: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  opacity: 0.72;
+}
+.standard-roman-cell .roman {
+  font-size: 23px !important;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+.standard-chord-cell.is-active .standard-roman-cell {
+  opacity: 0.85;
+}
+.standard-playhead {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    var(--playhead-glow, #ffffff) 0%,
+    var(--playhead-glow, #ffffff) 74%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 0 1px rgba(14, 18, 26, 0.24),
+    0 0 14px var(--playhead-glow, rgba(255, 244, 224, 0.6));
+  z-index: 5;
+}
+/* Sleek tapered studio needle cap */
+.standard-playhead:before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -4.75px;
+  width: 12px;
+  height: 10px;
+  background: var(--playhead-glow, #ffffff);
+  clip-path: polygon(0 0, 100% 0, 100% 52%, 50% 100%, 0 52%);
+}
+/* Delicate bottom luminous reflection dot */
+.standard-playhead:after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: -2.75px;
+  width: 8px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--playhead-glow, #fffaf0);
+  opacity: 0.72;
+}
+.standard-explanation {
+  margin-top: 10px;
+}
+.standard-commentary-feed {
+  position: relative;
+  height: 266px;
+  overflow: hidden;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 80%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 80%, transparent 100%);
+}
+.standard-feed-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  transform-origin: 0 0;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+}
+.standard-feed-kicker {
+  height: 40px;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  white-space: nowrap;
+}
+.standard-feed-kicker .chord-symbol {
+  font-size: 34px !important;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.standard-feed-kicker .roman {
+  font-size: 26px !important;
+  opacity: 0.8;
+}
+.standard-feed-row.is-live .standard-feed-kicker {
+  height: 84px;
+  align-items: center;
+}
+.standard-feed-row.is-live .chord-symbol {
+  font-size: 60px !important;
+}
+.standard-feed-text {
+  flex: 1;
+  min-width: 0;
+  font-family: "Harmony Chinese", "Source Han Serif SC", serif;
+  font-weight: 500;
+  font-size: 32px;
+  line-height: 46px;
+  letter-spacing: 0.03em;
+  color: #fffaf0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.standard-credit {
+  position: absolute;
+  bottom: 32px;
+  right: 96px;
+  font-size: 16px;
+  color: #ffffff66;
+}
+
+/* Compact, mobile-readable presentation. */
+.standard-header {
+  left: 56px;
+  right: 56px;
+  top: 46px;
+  font-size: 26px;
+  letter-spacing: 2px;
+  color: #f1ece1d9;
+}
+.standard-album {
+  left: 56px;
+  top: 146px;
+  width: 480px;
+}
+.standard-cover {
+  width: 480px;
+  height: 480px;
+}
+.standard-cover > img {
+  border-radius: 20px;
+  border: 1px solid #ffffff40;
+  box-shadow: 0 24px 70px #0005;
+}
+.standard-album h1 {
+  font-size: 54px;
+  margin: 28px 0 10px;
+  letter-spacing: 2px;
+}
+.standard-album p {
+  font-size: 28px;
+  color: #f5eee3cf;
+}
+.standard-spectrum {
+  display: block;
+  width: 480px;
+  height: 184px;
+  margin-top: 12px;
+  overflow: visible;
+}
+.standard-clock {
+  font-size: 21px;
+  margin-top: 17px;
+}
+.standard-analysis {
+  left: 600px;
+  top: 143px;
+  width: 1264px;
+}
+.standard-section-label {
+  height: 34px;
+  font-size: 26px;
+  letter-spacing: 6px;
+  color: #f7f1e6e6;
+}
+.standard-score {
+  height: 396px;
+}
+.standard-score > svg {
+  width: 1264px;
+  height: 344px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+.standard-progression {
+  margin-top: 20px;
+}
+.standard-chord-scroll {
+  height: 140px;
+  margin-top: 12px;
+}
+.standard-chord-cell.is-narrow {
+  padding: 10px 8px 0 10px;
+}
+.standard-chord-label > .chord-symbol {
+  font-size: 36px !important;
+  line-height: 1.06;
+}
+.standard-chord-cell.is-narrow .standard-chord-label > .chord-symbol {
+  font-size: 28px !important;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  letter-spacing: -0.03em;
+}
+.standard-chord-cell.is-narrow .standard-roman-cell .roman {
+  font-size: 19px !important;
+}
+.standard-shade {
+  background:
+    radial-gradient(140% 110% at 20% 10%, transparent 30%, rgba(0, 0, 0, 0.28) 100%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.26) 0%, rgba(0, 0, 0, 0.46) 45%, rgba(0, 0, 0, 0.54) 100%);
+}
+.standard-album:has(.standard-piano-case) .standard-spectrum {
+  height: 130px;
+}
+.standard-piano-case {
+  margin-top: 14px;
+  height: 94px;
+}
+
+.standard-chord-label sup {
+  line-height: 0;
+}
+
+.standard-source {max-width: 1380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 1px;}

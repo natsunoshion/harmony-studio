@@ -1,0 +1,28 @@
+{
+  "name": "harmony-studio",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.30.3",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "node scripts/dev.mjs --web",
+    "build": "pnpm typecheck && pnpm --filter @harmony/desktop build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "format": "prettier --write \"apps/desktop/src/**/*.{ts,tsx,css}\" \"packages/*/src/**/*.{ts,tsx}\" \"tests/*.ts\" \"scripts/*.mjs\"",
+    "test:api": "uv run --project services/analyzer python -m pytest services/analyzer/test_api.py services/analyzer/test_energy.py -q",
+    "studio": "pnpm --filter @harmony/video studio",
+    "test:video": "pnpm --filter @harmony/renderer exec tsx src/acceptance.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.1",
+    "@types/node": "^22.14.0",
+    "@types/react": "^18.3.20",
+    "@types/react-dom": "^18.3.6",
+    "prettier": "^3.10.1",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}

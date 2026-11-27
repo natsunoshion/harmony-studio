@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "paths": {
+      "@harmony/core": [
+        "./packages/core/src/index.ts"
+      ],
+      "@harmony/ui": [
+        "./packages/ui/src/index.tsx"
+      ],
+      "@harmony/video": [
+        "./packages/video/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "apps/desktop/src",
+    "packages/*/src",
+    "tests",
+    "playwright.config.ts",
+    "services/renderer/src"
+  ]
+}

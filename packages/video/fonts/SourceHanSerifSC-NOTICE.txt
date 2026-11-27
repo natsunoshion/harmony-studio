@@ -1,0 +1,1 @@
+Source Han Serif SC Medium by Adobe, licensed under SIL Open Font License 1.1. Converted from the installed SourceHanSerif-Medium.ttc SC face to WOFF2 without changing outlines. Source: https://github.com/adobe-fonts/source-han-serif

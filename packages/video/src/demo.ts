@@ -1,0 +1,53 @@
+import { projectSchema } from "@harmony/core";
+export const demoProject = projectSchema.parse({
+  id: "e0e36ea4-e1b9-4c41-9d1a-ef641e250001",
+  version: 1,
+  meta: {
+    title: "和声练习",
+    artist: "Harmony Studio",
+    durationSec: 32,
+    audioFile: "audio/original.wav",
+  },
+  grid: {
+    beats: Array.from({ length: 64 }, (_, i) => i * 0.5),
+    downbeats: Array.from({ length: 16 }, (_, i) => i * 2),
+    bpm: 120,
+    beatsPerBar: 4,
+  },
+  keyRegions: [
+    { id: "c", start: 0, tonic: "C", mode: "major" },
+    { id: "d", start: 16, tonic: "D", mode: "major" },
+  ],
+  sections: [
+    { id: "verse", start: 0, end: 8, label: "主歌" },
+    { id: "chorus", start: 8, end: 16, label: "副歌" },
+    { id: "bridge", start: 16, end: 24, label: "桥段" },
+    { id: "outro", start: 24, end: 32, label: "尾奏" },
+  ],
+  chords: [
+    "C",
+    "Am7",
+    "D7",
+    "G",
+    "F",
+    "Fm",
+    "G/B",
+    "C",
+    "D",
+    "Bm7",
+    "E7",
+    "A",
+    "G",
+    "Em7",
+    "A7",
+    "D",
+  ].map((symbol, i) => ({
+    id: "c" + i,
+    start: i * 2,
+    end: (i + 1) * 2,
+    symbol,
+    source: "manual",
+  })),
+  annotations: [],
+  videoSettings: { intro: false, outro: false, previewQuality: "full" },
+});

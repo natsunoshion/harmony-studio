@@ -1,0 +1,4 @@
+Salamander Grand Piano V3 by Alexander Holm. CC BY 3.0.
+Source: https://github.com/tambien/Salamander
+MP3 samples: https://tonejs.github.io/audio/salamander/
+License: https://creativecommons.org/licenses/by/3.0/

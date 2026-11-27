@@ -1,0 +1,201 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-0: #f4efe6;
+  --bg-1: #fcf9f4;
+  --bg-2: #efe8dc;
+  --bg-3: #e5dbc9;
+  --border: #e3d9c8;
+  --border-strong: #cfc2ac;
+  --text-1: #2a231e;
+  --text-2: #61554a;
+  --text-3: #918376;
+  --accent: #cc5a36;
+  --accent-hover: #b54c2a;
+  --accent-soft: rgba(204, 90, 54, 0.12);
+  --playhead: #cc5a36;
+  --fn-T: #2d9d88;
+  --fn-S: #d48c28;
+  --fn-D: #cc5a36;
+  --fn-secondary: #c4549a;
+  --fn-borrowed: #7c68d6;
+  --fn-chromatic: #8a7f74;
+  color-scheme: light;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: 0.008em;
+  color: var(--text-1);
+  background: var(--bg-0);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-0);
+  color: var(--text-1);
+}
+
+/* Warm Terracotta text selection highlight (Claude Oatmeal style) */
+::selection {
+  background: rgba(204, 90, 54, 0.22);
+  color: inherit;
+}
+
+/* Warm breathing focus glow instead of harsh blue outline */
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2.5px rgba(204, 90, 54, 0.28);
+}
+
+/* Warm Oatmeal top gradient canvas for light mode */
+html[data-theme="light"] .studio-gradient-header {
+  background: linear-gradient(180deg, #efe8dc 0%, #f7f3eb 65%, #fcf9f4 100%);
+}
+html.dark .studio-gradient-header {
+  background: linear-gradient(180deg, #27221e 0%, #221e1b 100%);
+}
+
+html[data-theme="light"] .studio-warm-canvas {
+  background: linear-gradient(180deg, #efe8dc 0%, #f6f1e8 35%, #f9f6f0 100%);
+}
+html.dark .studio-warm-canvas {
+  background: linear-gradient(180deg, #1d1a17 0%, #191614 100%);
+}
+
+/* Refined scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-3) 34%, transparent);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-2) 55%, transparent);
+}
+
+/* Dark-mode musical score inversion (eliminates blinding white block!) */
+html.dark .score-sheet-svg {
+  filter: invert(0.91) sepia(0.14) hue-rotate(180deg) brightness(0.96) contrast(1.04);
+}
+
+/* @harmony/ui shared music typography & mini piano */
+.chord-symbol {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: "Source Serif 4", "Iowan Old Style", Charter, Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.chord-symbol.xl {
+  font-size: 42px;
+}
+.chord-symbol.lg {
+  font-size: 26px;
+}
+.chord-symbol.md {
+  font-size: 16px;
+}
+.chord-symbol .accidental {
+  font-size: 0.76em;
+  margin-left: 1px;
+}
+.chord-symbol .quality {
+  font-size: 0.72em;
+  font-weight: 500;
+}
+.chord-symbol sup {
+  font-size: 0.54em;
+  font-weight: 500;
+  vertical-align: super;
+  margin-left: 1px;
+}
+.chord-symbol .bass {
+  font-size: 0.68em;
+  color: var(--text-2);
+  margin-left: 2px;
+}
+
+.roman {
+  font-family: "Source Serif 4", "Iowan Old Style", Charter, Georgia, serif;
+  font-size: 17px;
+  font-weight: 500;
+}
+.roman sup {
+  font-size: 0.68em;
+}
+
+.piano {
+  position: relative;
+  height: 66px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-0);
+  border: 1px solid var(--border);
+}
+.piano-key {
+  position: absolute;
+  top: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0 0 4px 4px;
+  cursor: pointer;
+  transition: filter 90ms ease;
+}
+.piano-key:hover {
+  filter: brightness(0.92);
+}
+.piano-key.white {
+  height: 100%;
+  background: #fdfbf7;
+  border-right: 1px solid rgba(42, 35, 30, 0.16);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 4px;
+  color: #2a231e;
+  font-size: 10px;
+  font-weight: 600;
+}
+.piano-key.black {
+  height: 60%;
+  z-index: 2;
+  background: #241f1c;
+  box-shadow: inset 0 -2px 0 rgba(255, 245, 235, 0.08);
+}
+
+/* Timeline canvas stack */
+.timeline-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Resizable panel handle */
+[data-separator] {
+  position: relative;
+  transition: background-color 140ms ease;
+}
+[data-separator]:hover,
+[data-separator][data-resize-handle-active] {
+  background: var(--accent) !important;
+}

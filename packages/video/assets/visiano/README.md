@@ -1,0 +1,1 @@
+Local experimental assets supplied by the user from Visiano_琴键/06_琴键模型. Original image is unchanged; the video crops it with CSS. Anchor MIDI values are shifted +12 to standard A0–C8 (21–108). The source uses bottom-origin boundary coordinates. This is a photo-backed keyboard, not a 3D model or the original CPU renderer.

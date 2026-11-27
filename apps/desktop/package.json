@@ -1,0 +1,45 @@
+{
+  "name": "@harmony/desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.2.5",
+    "@fontsource/jetbrains-mono": "^5.2.5",
+    "@fontsource/source-serif-4": "^5.2.5",
+    "@harmony/core": "workspace:*",
+    "@harmony/ui": "workspace:*",
+    "@harmony/video": "workspace:*",
+    "@heroui/react": "^2.8.10",
+    "@radix-ui/react-context-menu": "^2.2.6",
+    "@radix-ui/react-dialog": "^1.1.6",
+    "@remotion/player": "4.0.543",
+    "@tauri-apps/api": "^2.3.0",
+    "clsx": "^2.1.1",
+    "framer-motion": "^11.18.2",
+    "immer": "^10.1.1",
+    "lucide-react": "^1.80.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-resizable-panels": "^4.24.2",
+    "remotion": "4.0.543",
+    "tailwind-merge": "^3.7.1",
+    "tonal": "^6.4.2",
+    "tone": "^15.1.22",
+    "zod": "^3.24.2",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.21",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "vite": "^6.2.6"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@harmony/renderer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/server.ts"
+  },
+  "dependencies": {
+    "@harmony/core": "workspace:*",
+    "@harmony/video": "workspace:*",
+    "@remotion/bundler": "4.0.543",
+    "@remotion/renderer": "4.0.543",
+    "remotion": "4.0.543",
+    "tonal": "^6.5.1",
+    "tsx": "^4.20.0",
+    "zod": "^3.24.2"
+  }
+}

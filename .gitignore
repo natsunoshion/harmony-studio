@@ -1,0 +1,11 @@
+node_modules/
+.venv/
+__pycache__/
+.cache/
+dist/
+target/
+test-results/
+playwright-report/
+docs/experiments/
+docs/acceptance/
+.DS_Store

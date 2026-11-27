@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2D2723"/>
+      <stop offset="55%" stop-color="#1E1A17"/>
+      <stop offset="100%" stop-color="#141110"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="68%" r="52%">
+      <stop offset="0%" stop-color="#E07A58" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#E07A58" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF5EB" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFF5EB" stop-opacity="0.04"/>
+    </linearGradient>
+    <linearGradient id="tealBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5FE3C8"/>
+      <stop offset="100%" stop-color="#2A9D88"/>
+    </linearGradient>
+    <linearGradient id="goldBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F7C96E"/>
+      <stop offset="100%" stop-color="#D48C28"/>
+    </linearGradient>
+    <linearGradient id="terraBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F49A76"/>
+      <stop offset="100%" stop-color="#CC5A36"/>
+    </linearGradient>
+    <linearGradient id="needle" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="70%" stop-color="#F8EFE4"/>
+      <stop offset="100%" stop-color="#F8EFE4" stop-opacity="0.18"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-12%" width="130%" height="132%">
+      <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+    <filter id="barShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.38"/>
+    </filter>
+    <filter id="needleGlow" x="-80%" y="-10%" width="260%" height="120%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+
+  <!-- macOS HIG 824x824 squircle centered in 1024x1024 canvas (~10% transparent safe margin) -->
+  <g filter="url(#shadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#glow)"/>
+    <rect x="103" y="103" width="818" height="818" rx="182" fill="none" stroke="url(#rim)" stroke-width="6"/>
+  </g>
+
+  <!-- 5 Subtle Musical Staff Lines -->
+  <g stroke="#F5EFE6" stroke-opacity="0.15" stroke-width="6" stroke-linecap="round">
+    <line x1="210" y1="364" x2="814" y2="364"/>
+    <line x1="210" y1="438" x2="814" y2="438"/>
+    <line x1="210" y1="512" x2="814" y2="512"/>
+    <line x1="210" y1="586" x2="814" y2="586"/>
+    <line x1="210" y1="660" x2="814" y2="660"/>
+  </g>
+
+  <!-- 3 Tactile Harmonic Chord Clips (T / S / D) arranged as an ascending triad progression -->
+  <g filter="url(#barShadow)">
+    <rect x="236" y="528" width="160" height="148" rx="34" fill="url(#tealBar)"/>
+    <rect x="432" y="424" width="160" height="252" rx="34" fill="url(#goldBar)"/>
+    <rect x="628" y="348" width="160" height="328" rx="34" fill="url(#terraBar)"/>
+  </g>
+
+  <!-- Subtle glass top specular highlights on the 3 harmonic blocks -->
+  <g fill="#FFFFFF" fill-opacity="0.28">
+    <rect x="258" y="540" width="116" height="10" rx="5"/>
+    <rect x="454" y="436" width="116" height="10" rx="5"/>
+    <rect x="650" y="360" width="116" height="10" rx="5"/>
+  </g>
+
+  <!-- Luminous Precision Playhead Needle -->
+  <rect x="500" y="264" width="24" height="496" rx="12" fill="#FFF2E2" opacity="0.35" filter="url(#needleGlow)"/>
+  <rect x="504" y="276" width="16" height="482" rx="8" fill="url(#needle)"/>
+  <polygon points="476,246 548,246 548,284 512,316 476,284" fill="#FFFFFF"/>
+</svg>

@@ -1,0 +1,363 @@
+.harmony-video {
+  position: absolute;
+  overflow: hidden;
+  font-family: "Harmony Inter", "Harmony Sans Chinese", sans-serif;
+  color: #edeef2;
+  background: #08090c;
+  font-synthesis: none;
+  line-height: 1.2;
+}
+.harmony-video * {
+  box-sizing: border-box;
+}
+.video-base {
+  position: absolute;
+  inset: 0;
+  background: #08090c;
+}
+.video-light {
+  position: absolute;
+  width: 1344px;
+  height: 1344px;
+  border-radius: 50%;
+  filter: blur(160px);
+  opacity: 0.1;
+}
+.video-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 35%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
+  pointer-events: none;
+}
+.video-camera {
+  position: absolute;
+  inset: 0;
+  transform-origin: center;
+}
+.video-header {
+  position: absolute;
+  top: 86px;
+  left: 96px;
+  right: 96px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 28px;
+  color: rgba(237, 238, 242, 0.55);
+  gap: 80px;
+}
+.video-header > span:first-child {
+  max-width: 950px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.video-header i {
+  font-style: normal;
+  margin: 0 18px;
+  opacity: 0.5;
+}
+.hero-group {
+  position: absolute;
+  left: 340px;
+  top: 192px;
+  width: 680px;
+  text-align: center;
+  transform-origin: 50% 60%;
+}
+.hero-symbol-window {
+  position: relative;
+  height: 272px;
+  overflow: hidden;
+}
+.hero-symbol {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.harmony-video .chord-symbol {
+  display: inline-block;
+  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.harmony-video .chord-symbol.xl {
+  font-size: 240px;
+}
+.harmony-video .chord-symbol .accidental {
+  font-size: 0.7em;
+  position: relative;
+  top: -0.35em;
+  letter-spacing: -0.08em;
+}
+.harmony-video .chord-symbol .quality {
+  font-size: 0.85em;
+  font-weight: 600;
+}
+.harmony-video .chord-symbol sup {
+  font-size: 0.58em;
+  position: relative;
+  vertical-align: baseline;
+  top: -0.55em;
+  font-weight: 600;
+}
+.harmony-video .chord-symbol .bass {
+  font-size: 0.75em;
+}
+.harmony-video .chord-symbol .bass > span {
+  opacity: 0.55;
+  padding: 0 0.04em;
+}
+.hero-roman {
+  height: 94px;
+}
+.harmony-video .roman {
+  font-family: "Harmony Serif", serif;
+  font-weight: 400;
+  line-height: 1;
+}
+.harmony-video .roman sup {
+  font-size: 0.65em;
+  vertical-align: super;
+}
+.harmony-video .roman-target {
+  font-size: 0.8em;
+}
+.hero-roman .roman {
+  font-size: 84px;
+}
+.duration-track {
+  height: 2px;
+  background: #ffffff14;
+  width: 200px;
+  margin: 12px auto 20px;
+}
+.duration-track i {
+  display: block;
+  height: 2px;
+}
+.hero-function {
+  font-family: "Harmony Inter", "Harmony Sans Chinese", sans-serif;
+  font-size: 26px;
+  color: rgba(237, 238, 242, 0.55);
+}
+.beat-dots {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 28px;
+}
+.beat-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #edeef2;
+}
+.fifths-circle {
+  position: absolute;
+  width: 300px;
+  height: 300px;
+  left: 1180px;
+  top: 260px;
+  overflow: visible;
+  font-family: "Harmony Inter", sans-serif;
+}
+.video-piano {
+  position: absolute;
+  left: 410px;
+  top: 677px;
+  width: 1100px;
+  height: 150px;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.35);
+}
+.video-piano-key {
+  position: absolute;
+  top: 0;
+  border-radius: 0 0 4px 4px;
+}
+.video-piano-key.white {
+  height: 150px;
+  background: linear-gradient(#e9e9ec, #e2e2e5);
+}
+.video-piano-key.black {
+  height: 94px;
+  background: #15161a;
+  border-top: 1px solid #ffffff20;
+}
+.key-color {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.video-piano-key span {
+  position: absolute;
+  bottom: 10px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 18px;
+  color: #15161a;
+}
+.bass-label {
+  position: absolute;
+  bottom: -25px;
+  width: 100%;
+  text-align: center;
+  font-family: "Harmony Inter";
+  font-size: 14px;
+  color: #edeef280;
+}
+.voice-paths {
+  position: absolute;
+  left: 0;
+  top: -100px;
+  width: 1100px;
+  height: 100px;
+  overflow: visible;
+  z-index: 3;
+}
+.video-timeline {
+  position: absolute;
+  left: 96px;
+  top: 870px;
+  width: 1728px;
+  height: 132px;
+}
+.timeline-mask {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 160px,
+    #000 calc(100% - 160px),
+    transparent
+  );
+}
+.video-chord-block {
+  position: absolute;
+  top: 36px;
+  height: 84px;
+  border: 1px solid;
+  border-top-width: 2px;
+  border-radius: 8px;
+  overflow: hidden;
+  padding: 8px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 4px;
+}
+.harmony-video .video-chord-block .chord-symbol {
+  font-size: 34px;
+}
+.video-chord-block .roman {
+  font-size: 26px;
+}
+.video-bar {
+  position: absolute;
+  top: 17px;
+  height: 13px;
+  border-left: 1px solid #ffffff30;
+  padding-left: 5px;
+  font: 14px "Harmony Mono";
+  color: #edeef280;
+}
+.video-section {
+  position: absolute;
+  top: 0;
+  font-family: "Harmony Chinese", serif;
+  font-size: 17px;
+  color: #edeef280;
+  border-left: 1px solid #ffffff20;
+  height: 130px;
+  padding-left: 8px;
+  white-space: nowrap;
+}
+.video-timeline-head {
+  position: absolute;
+  top: 29px;
+  bottom: 5px;
+  width: 2px;
+  background: #edeef2cc;
+}
+.video-timeline-head i {
+  position: absolute;
+  left: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #edeef2cc;
+}
+.video-timeline-head i:last-child {
+  bottom: 0;
+}
+.song-progress {
+  position: absolute;
+  bottom: 36px;
+  left: 96px;
+  width: 1728px;
+  height: 2px;
+}
+.video-grain {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: overlay;
+  opacity: 0.04;
+  pointer-events: none;
+  background-size: 512px 512px;
+}
+.modulation-marker {
+  position: absolute;
+  left: 1200px;
+  top: 590px;
+  font: 24px "Harmony Chinese";
+  color: #edeef280;
+}
+.video-watermark {
+  position: absolute;
+  font-size: 20px;
+  color: #edeef250;
+}
+.video-watermark.top-left {
+  top: 134px;
+  left: 96px;
+}
+.video-watermark.top-right {
+  top: 134px;
+  right: 96px;
+}
+.video-watermark.bottom-left {
+  bottom: 110px;
+  left: 96px;
+}
+.video-watermark.bottom-right {
+  bottom: 110px;
+  right: 96px;
+}
+
+.header-beats {
+  position: absolute;
+  right: 100px;
+  top: 143px;
+}
+.header-beats .beat-dots {
+  margin: 0;
+}
+.voice-paths {
+  height: 72px;
+  top: -72px;
+}
+.harmony-video .hero-symbol .chord-symbol.xl {
+  font-size: var(--symbol-size, 240px);
+}
