@@ -10,6 +10,7 @@ import {
 } from "@heroui/react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { X } from "lucide-react";
+import { videoTimeline } from "@harmony/video";
 import { z } from "zod";
 import {
   analyze,
@@ -160,9 +161,15 @@ export function App() {
     let id = 0;
     const tick = () => {
       const video = mode === "video" && videoPlayer.current;
+      const curProj = useStore.getState().project;
+      const introSec = curProj ? videoTimeline(curProj).introSec : 0;
       const now = video
-        ? video.getCurrentFrame() /
-          (useStore.getState().project?.videoSettings.fps ?? 60)
+        ? Math.max(
+            0,
+            video.getCurrentFrame() /
+              (curProj?.videoSettings.fps ?? 60) -
+              introSec,
+          )
         : transport.time;
       if (clock.current) clock.current.textContent = timecode(now);
       if (video || transport.playing) cursor.current = now;
@@ -672,9 +679,14 @@ export function App() {
         ? Boolean(videoPlayer.current?.isPlaying())
         : transport.playing;
     if (mode === "video" && videoPlayer.current) {
-      cursor.current =
+      const introSec = p ? videoTimeline(p).introSec : 0;
+      const rawSec =
         videoPlayer.current.getCurrentFrame() /
         (p?.videoSettings.fps ?? 60);
+      cursor.current = Math.max(
+        0,
+        Math.min(p?.meta.durationSec ?? rawSec, rawSec - introSec),
+      );
       videoPlayer.current.pause();
     } else {
       cursor.current = transport.time;

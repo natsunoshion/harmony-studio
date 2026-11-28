@@ -26,7 +26,11 @@ export function ChordSymbol({
       {m[2] && (
         <span
           className="accidental"
-          style={m[2].length > 1 ? { letterSpacing: "-0.12em" } : undefined}
+          style={
+            m[2].length > 1
+              ? { letterSpacing: "-0.28em", marginRight: "0.22em" }
+              : undefined
+          }
         >
           {display(m[2])}
         </span>
@@ -40,7 +44,11 @@ export function ChordSymbol({
           {m[5].length > 1 && (
             <span
               className="accidental"
-              style={m[5].length > 2 ? { letterSpacing: "-0.12em" } : undefined}
+              style={
+                m[5].length > 2
+                  ? { letterSpacing: "-0.28em", marginRight: "0.18em" }
+                  : undefined
+              }
             >
               {display(m[5].slice(1))}
             </span>
@@ -50,6 +58,13 @@ export function ChordSymbol({
     </span>
   );
 }
+const FIGURED_MAP: Record<string, [string, string?]> = {
+  "⁶₅": ["6", "5"],
+  "⁴₃": ["4", "3"],
+  "⁴₂": ["4", "2"],
+  "⁶₄": ["6", "4"],
+  "⁶": ["6"],
+};
 export function RomanNumeral({ value }: { value: string }) {
   return (
     <span className="roman">
@@ -58,14 +73,38 @@ export function RomanNumeral({ value }: { value: string }) {
           {i > 0 && "/"}
           <span className={i ? "roman-target" : ""}>
             {part
-              .split(/(maj(?:7|9|11|13)|[0-9]+)/g)
-              .map((s, j) =>
-                /^(maj(?:7|9|11|13)|[0-9]+)$/.test(s) ? (
+              .split(/(maj(?:7|9|11|13)|⁶₅|⁴₃|⁴₂|⁶₄|⁶|[0-9]+)/g)
+              .map((s, j) => {
+                if (s in FIGURED_MAP) {
+                  const [top, bot] = FIGURED_MAP[s];
+                  return bot ? (
+                    <span
+                      key={j}
+                      className="roman-fig"
+                      style={{
+                        display: "inline-flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        verticalAlign: "middle",
+                        lineHeight: 0.92,
+                        fontSize: "0.56em",
+                        marginLeft: "0.08em",
+                        transform: "translateY(-0.08em)",
+                      }}
+                    >
+                      <span>{top}</span>
+                      <span>{bot}</span>
+                    </span>
+                  ) : (
+                    <sup key={j}>{top}</sup>
+                  );
+                }
+                return /^(maj(?:7|9|11|13)|[0-9]+)$/.test(s) ? (
                   <sup key={j}>{s}</sup>
                 ) : (
                   <React.Fragment key={j}>{s}</React.Fragment>
-                ),
-              )}
+                );
+              })}
           </span>
         </React.Fragment>
       ))}

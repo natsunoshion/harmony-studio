@@ -1215,11 +1215,60 @@ export function Timeline({
     }
     if (lane === "note") {
       if (!noteId) return addNotes;
-      const kind = packedNotes.find((n) => n.id === noteId)?.kind ?? "custom";
+      const curPacked = packedNotes.find((n) => n.id === noteId);
+      const kind = curPacked?.kind ?? "custom";
       const other: NoteKind = kind === "overview" ? "custom" : "overview";
+      const overlapping = curPacked
+        ? packedNotes.filter(
+            (n) =>
+              n.id !== noteId &&
+              n.start < curPacked.end - 0.01 &&
+              n.end > curPacked.start + 0.01,
+          )
+        : [];
+      const above = curPacked
+        ? overlapping
+            .filter((n) => n.row < curPacked.row)
+            .sort((a, b) => b.row - a.row)[0]
+        : undefined;
+      const below = curPacked
+        ? overlapping
+            .filter((n) => n.row > curPacked.row)
+            .sort((a, b) => a.row - b.row)[0]
+        : undefined;
+      const reorderItems: MenuItem[] = [];
+      if (above) {
+        reorderItems.push({
+          label: "上移一层",
+          run: () =>
+            edit((q) => {
+              const iCur = q.annotations.findIndex((a) => a.id === noteId);
+              const iAbove = q.annotations.findIndex((a) => a.id === above.id);
+              if (iCur >= 0 && iAbove >= 0 && iCur > iAbove) {
+                const [item] = q.annotations.splice(iCur, 1);
+                q.annotations.splice(iAbove, 0, item);
+              }
+            }),
+        });
+      }
+      if (below) {
+        reorderItems.push({
+          label: "下移一层",
+          run: () =>
+            edit((q) => {
+              const iCur = q.annotations.findIndex((a) => a.id === noteId);
+              const iBelow = q.annotations.findIndex((a) => a.id === below.id);
+              if (iCur >= 0 && iBelow >= 0 && iCur < iBelow) {
+                const [item] = q.annotations.splice(iCur, 1);
+                q.annotations.splice(iBelow, 0, item);
+              }
+            }),
+        });
+      }
       return [
         { label: `编辑${NOTE_KIND_LABEL[kind]}`, run: later(() => openNoteEditor(noteId)) },
         { label: `改为${NOTE_KIND_LABEL[other]}`, dot: NOTE_COLORS[other], run: () => setNoteKind(noteId, other) },
+        ...reorderItems,
         "-",
         ...addNotes,
         "-",
@@ -1288,36 +1337,45 @@ export function Timeline({
       return;
     }
 
+    const prevPicked = picked;
     setPicked(null);
     setEditingKey(null);
-    const sortedKeyRegions = [...p.keyRegions].sort((a, b) => a.start - b.start);
-    const hitKey = sortedKeyRegions.find((kr, idx) => {
-      if (idx === 0) return false;
-      const kx = x(kr.start);
-      const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
-      if (y < 24) return px >= kx - 8 && px <= kx + 48;
-      return Math.abs(px - kx) <= 6;
-    });
-    if (hitKey && beatMode !== "loop") {
-      drag.current = {
-        kind: "key-move",
-        id: hitKey.id,
-        t: hitKey.start,
-        y,
-        startX: e.clientX,
-      };
-      setKeyPreview({ id: hitKey.id, start: hitKey.start });
-      return;
-    }
+    // Key changes can ONLY be grabbed inside the top bar/key ruler lane (y < 24)
+    // so they never hijack drags on sections, chords, score cues, or notes below!
     if (y < 24) {
+      const sortedKeyRegions = [...p.keyRegions].sort((a, b) => a.start - b.start);
+      const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
+      const hitKey = sortedKeyRegions.find((kr, idx) => {
+        if (idx === 0) return false;
+        const kx = x(kr.start);
+        return px >= kx - 8 && px <= kx + 48;
+      });
+      if (hitKey && beatMode !== "loop") {
+        drag.current = {
+          kind: "key-move",
+          id: hitKey.id,
+          t: hitKey.start,
+          y,
+          startX: e.clientX,
+        };
+        setKeyPreview({ id: hitKey.id, start: hitKey.start });
+        return;
+      }
       if (beatMode === "loop") drag.current = { kind: "loop", t, y };
       else onSeek(raw);
     } else if (y < 48) {
       setEditingSection(null);
-      // Hit-test existing section edges first (capped to 1/4 width so narrow pills remain clickable), then body
+      // Prioritize currently selected section at shared boundaries
+      const orderedSecs =
+        prevPicked?.kind === "section"
+          ? [
+              ...p.sections.filter((s) => s.id === prevPicked.id),
+              ...p.sections.filter((s) => s.id !== prevPicked.id),
+            ]
+          : p.sections;
       let hitEdge: { sec: Project["sections"][number]; edge: "start" | "end" } | null = null;
-      for (const sec of p.sections) {
-        const edgeZone = Math.min(8, Math.max(4, ((sec.end - sec.start) * view.pps) / 4));
+      for (const sec of orderedSecs) {
+        const edgeZone = Math.min(9, Math.max(5, ((sec.end - sec.start) * view.pps) / 4));
         const ds = Math.abs(raw - sec.start) * view.pps;
         const de = Math.abs(raw - sec.end) * view.pps;
         if (ds <= edgeZone && ds <= de) {
@@ -1371,12 +1429,19 @@ export function Timeline({
       setEditingNote(null);
       const rowIdx = Math.floor((y - NOTE_BASE_Y) / NOTE_ROW_H);
       const rowNotes = packedNotes.filter((n) => n.row === rowIdx);
+      const orderedNotes =
+        prevPicked?.kind === "note"
+          ? [
+              ...rowNotes.filter((n) => n.id === prevPicked.id),
+              ...rowNotes.filter((n) => n.id !== prevPicked.id),
+            ]
+          : rowNotes;
       let hitEdge: {
         ann: (typeof rowNotes)[number];
         edge: "start" | "end";
       } | null = null;
-      for (const ann of rowNotes) {
-        const edgeZone = Math.min(8, Math.max(4, ((ann.end - ann.start) * view.pps) / 4));
+      for (const ann of orderedNotes) {
+        const edgeZone = Math.min(9, Math.max(5, ((ann.end - ann.start) * view.pps) / 4));
         const ds = Math.abs(raw - ann.start) * view.pps;
         const de = Math.abs(raw - ann.end) * view.pps;
         if (ds <= edgeZone && ds <= de) {
@@ -1440,24 +1505,51 @@ export function Timeline({
           [...cues].reverse().find((c) => c.start <= raw) ?? cues[0];
         if (hitCue) onSeek(hitCue.start + 1 / p.videoSettings.fps);
       }
-    } else if (y >= 144 && y < 192 && chord) {
-      select(e.shiftKey ? [...new Set([...selected, chord.id])] : [chord.id]);
+    } else if (y >= 144 && y < 192) {
       const at = time(e.clientX);
-      const ds = Math.abs(at - chord.start) * view.pps,
-        de = Math.abs(at - chord.end) * view.pps;
-      const edge = Math.min(ds, de) < 8 ? (ds <= de ? "start" : "end") : null;
-      if (edge) {
-        drag.current = {
-          kind: "edge",
-          id: chord.id,
-          edge,
-          t,
-          y,
-          snapshot: p.chords,
-          startX: e.clientX,
-        };
+      // Prioritize the currently selected chord when grabbing near a shared boundary
+      const selChord =
+        selected.length === 1
+          ? p.chords.find((c) => c.id === selected[0])
+          : undefined;
+      let targetChord = chord;
+      let edge: "start" | "end" | null = null;
+      if (selChord) {
+        const ds = Math.abs(at - selChord.start) * view.pps;
+        const de = Math.abs(at - selChord.end) * view.pps;
+        if (Math.min(ds, de) < 10) {
+          targetChord = selChord;
+          edge = ds <= de ? "start" : "end";
+        }
+      }
+      if (!edge && targetChord) {
+        const ds = Math.abs(at - targetChord.start) * view.pps;
+        const de = Math.abs(at - targetChord.end) * view.pps;
+        edge = Math.min(ds, de) < 9 ? (ds <= de ? "start" : "end") : null;
+      }
+      if (targetChord) {
+        select(
+          e.shiftKey
+            ? [...new Set([...selected, targetChord.id])]
+            : [targetChord.id],
+        );
+        if (edge) {
+          drag.current = {
+            kind: "edge",
+            id: targetChord.id,
+            edge,
+            t,
+            y,
+            snapshot: p.chords,
+            startX: e.clientX,
+          };
+        } else {
+          onSeek(targetChord.start);
+        }
       } else {
-        onSeek(chord.start);
+        if (!e.shiftKey) select([]);
+        onSeek(t);
+        drag.current = { kind: "select", t, y };
       }
     } else {
       if (!e.shiftKey) select([]);
@@ -1983,18 +2075,19 @@ export function Timeline({
               }
               const d = drag.current;
               if (!d) {
-                const sortedKeyRegions = [...p.keyRegions].sort((a, b) => a.start - b.start);
-                const stageLeft = e.currentTarget.getBoundingClientRect().left;
-                const hoverKey = sortedKeyRegions.find((kr, idx) => {
-                  if (idx === 0) return false;
-                  const kx = x(kr.start);
+                if (oy < 24) {
+                  const sortedKeyRegions = [...p.keyRegions].sort((a, b) => a.start - b.start);
+                  const stageLeft = e.currentTarget.getBoundingClientRect().left;
                   const px = e.clientX - stageLeft;
-                  if (oy < 24) return px >= kx - 8 && px <= kx + 48;
-                  return Math.abs(px - kx) <= 6;
-                });
-                if (hoverKey) {
-                  e.currentTarget.style.cursor = "ew-resize";
-                  return;
+                  const hoverKey = sortedKeyRegions.find((kr, idx) => {
+                    if (idx === 0) return false;
+                    const kx = x(kr.start);
+                    return px >= kx - 8 && px <= kx + 48;
+                  });
+                  if (hoverKey) {
+                    e.currentTarget.style.cursor = "ew-resize";
+                    return;
+                  }
                 }
                 if (oy >= 24 && oy < 48) {
                   let cur = "crosshair";

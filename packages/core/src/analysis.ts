@@ -112,6 +112,9 @@ export function analyze(
         `${key.tonic} ${key.mode === "major" ? "minor" : "major"}`,
       ).notes.map(pc);
       if (notes.every((n) => parallel.includes(pc(n)))) func = "borrowed";
+      const letters = ["C", "D", "E", "F", "G", "A", "B"];
+      const letterStep =
+        (letters.indexOf(root[0]) - letters.indexOf(key.tonic[0]) + 7) % 7;
       const chromatic = [
         "I",
         "♭II",
@@ -119,7 +122,7 @@ export function analyze(
         "♭III",
         "III",
         "IV",
-        "♯IV",
+        letterStep === 4 ? "♭V" : "♯IV",
         "V",
         "♭VI",
         "VI",
@@ -142,7 +145,11 @@ export function analyze(
       if (figure)
         roman = roman.replace(
           /^(.*?)(maj7|7)?(\/.*)?$/,
-          (_, head, _seven, target) => head + figure + (target ?? ""),
+          (_, head, _seven, target) =>
+            head +
+            (/[0-9]$/.test(head) ? "\u2009" : "") +
+            figure +
+            (target ?? ""),
         );
       else roman += "/" + bass;
     } else roman += "/" + bass.replaceAll("b", "♭").replaceAll("#", "♯");

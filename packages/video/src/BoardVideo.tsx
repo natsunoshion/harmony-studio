@@ -27,6 +27,8 @@ import {
   overviewLines,
   placeNotes,
   NOTE_LINE,
+  LANE_GAP,
+  LEADER,
   rowCards,
   resetTextMetrics,
   rowIndexAt,
@@ -40,6 +42,22 @@ import "./board-video.css";
 
 const LANE = 1264;
 const NOTE_FONT = 24;
+
+/** Leader from the chord dot to the note box, as one stroke with rounded elbows (y grows upward from the band floor). */
+function leaderPath(n: PlacedNote, bottom: number, band: number) {
+  const x0 = n.ax + 0.75;
+  const xt = Math.max(n.x + 1.5, Math.min(x0, n.x + n.width - 8));
+  const Y = (v: number) => band - v;
+  if (Math.abs(xt - x0) < 2) return `M${x0},${Y(2.75)}V${Y(bottom + 1)}`;
+  // Run the horizontal part through the empty gap under the box, never along another box's edge.
+  const mid = n.lane === 1 && bottom > LEADER ? bottom - LANE_GAP / 2 : LEADER / 2;
+  const s = Math.sign(xt - x0);
+  const r = Math.min(5, Math.abs(xt - x0) / 2, mid - 3);
+  return (
+    `M${x0},${Y(2.75)}V${Y(mid - r)}Q${x0},${Y(mid)} ${x0 + s * r},${Y(mid)}` +
+    `H${xt - s * r}Q${xt},${Y(mid)} ${xt},${Y(mid + r)}V${Y(bottom + 1)}`
+  );
+}
 // Vertical rhythm of the right column; must match board-video.css.
 const V = { top: 40, bottom: 34, header: 34, headerGap: 18, scorePad: 20, scoreMax: 320, labelGap: 14, label: 22, pageGap: 10, rowGap: 14, card: 100, track: 26, notesGap: 8, overviewPad: 0, scoreMin: 230 };
 // Invisible PROGRESSION label at the left of the label row; first-row notes clear of it may rise into that row.
@@ -234,18 +252,10 @@ function BoardRowView({
               >
                 {n.text.replaceAll("<->", "↔").replaceAll("->", "→").replaceAll("<-", "←")}
               </div>
-              <i className={`board-leader is-${status}`} style={{ left: n.ax, height: bottom, color: n.color }} />
-              {(n.ax < n.x - 2 || n.ax > n.x + n.width - 6) && (
-                <i
-                  className={`board-leader-h is-${status}`}
-                  style={{
-                    left: Math.min(n.ax, n.x + n.width - 6),
-                    bottom,
-                    width: Math.max(n.x - n.ax, n.ax - (n.x + n.width - 6)),
-                    color: n.color,
-                  }}
-                />
-              )}
+              <svg className={`board-leader is-${status}`} width={LANE} height={band} style={{ color: n.color }}>
+                <path d={leaderPath(n, bottom, band)} />
+              </svg>
+              <i className={`board-dot is-${status}`} style={{ left: n.ax - 2.5, color: n.color }} />
             </React.Fragment>
           );
         })}
@@ -661,6 +671,28 @@ export function BoardVideo({ project, audioUrl, energy }: VideoProps) {
                   opacity: overviewOpacity,
                 }}
               >
+                <svg
+                  className="board-overview-star"
+                  viewBox="0 0 24 24"
+                  width="26"
+                  height="26"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <linearGradient id="overview-star-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#f0ca72" />
+                      <stop offset="55%" stopColor="#d49b3c" />
+                      <stop offset="100%" stopColor="#a66e20" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M12 2.4l2.92 5.92 6.53.95-4.73 4.61 1.12 6.51L12 17.32l-5.84 3.07 1.12-6.51L2.55 9.27l6.53-.95L12 2.4z"
+                    fill="url(#overview-star-gold)"
+                    stroke="#8a5a18"
+                    strokeWidth="1.6"
+                    strokeLinejoin="round"
+                  />
+                </svg>
                 <p
                   style={{
                     backgroundPosition: `${10 + 80 * ((Math.sin((time - overviewStart) * 0.8) + 1) / 2)}% 50%`,
@@ -721,7 +753,7 @@ export function BoardVideo({ project, audioUrl, energy }: VideoProps) {
               zIndex: 25,
               background: "#000",
               pointerEvents: "none",
-              opacity: easeInOutCubic(outroT / (tl.outroSec - 1 / fps)),
+              opacity: Math.pow(clamp01(outroT / (tl.outroSec - 1 / fps)), 0.85),
             }}
             aria-hidden="true"
           />
@@ -735,10 +767,13 @@ export function BoardVideo({ project, audioUrl, energy }: VideoProps) {
               const tSec = audioFrame / fps;
               if (tl.outroSec <= 0) return 1;
               if (tSec <= tl.musicEndSec) return 1;
-              // Without the closing card, sound and picture share one fade that lands on the last frame.
+              // Without the closing card, sound and picture share one steady fade that lands on the last frame.
               const fade = settings.outro
                 ? clamp01((tSec - tl.musicEndSec) / Math.min(1.3, tl.outroSec))
-                : easeInOutCubic((tSec - tl.musicEndSec) / (tl.outroSec - 1 / fps));
+                : Math.pow(
+                    clamp01((tSec - tl.musicEndSec) / (tl.outroSec - 1 / fps)),
+                    0.85,
+                  );
               return Math.pow(1 - fade, 2);
             }}
           />

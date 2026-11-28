@@ -760,18 +760,39 @@ export function VideoMode({
                         </div>
                       </div>
                       {settings.outro && (
-                        <div className="space-y-1 text-[11px]">
-                          <span className="text-text-3">尾声寄语</span>
-                          <Input
-                            compact
-                            aria-label="尾声寄语"
-                            placeholder="Thanks for listening"
-                            value={settings.outroText}
-                            onChange={(e) =>
-                              change("outroText", e.target.value)
-                            }
-                          />
-                        </div>
+                        <>
+                          <div className="flex items-center justify-between gap-2 text-[12px]">
+                            <span className="text-text-2">尾声时长（秒）</span>
+                            <Input
+                              compact
+                              aria-label="尾声时长"
+                              type="number"
+                              min={1}
+                              max={10}
+                              step={0.5}
+                              className="w-28 font-mono"
+                              value={settings.outroDuration}
+                              onChange={(e) => {
+                                const n = Number(e.target.value);
+                                if (Number.isFinite(n) && n >= 1 && n <= 10) {
+                                  change("outroDuration", n);
+                                }
+                              }}
+                            />
+                          </div>
+                          <div className="space-y-1 text-[11px]">
+                            <span className="text-text-3">尾声寄语</span>
+                            <Input
+                              compact
+                              aria-label="尾声寄语"
+                              placeholder="Thanks for listening"
+                              value={settings.outroText}
+                              onChange={(e) =>
+                                change("outroText", e.target.value)
+                              }
+                            />
+                          </div>
+                        </>
                       )}
                     </CardBody>
                   </Card>

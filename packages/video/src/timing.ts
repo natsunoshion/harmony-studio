@@ -13,8 +13,13 @@ export function videoTimeline(project: Project) {
       ? project.grid.downbeats[s.endBar - 1]
       : project.meta.durationSec;
   const musicEndSec = Math.max(0.5, Math.min(project.meta.durationSec, rawEndSec));
-  const outroSec =
-    isBoard && (s.outro || s.endBar != null) ? BOARD_OUTRO_SEC : 0;
+  const outroSec = isBoard
+    ? s.outro
+      ? Math.max(1, Math.min(10, s.outroDuration))
+      : s.endBar != null
+        ? BOARD_OUTRO_SEC
+        : 0
+    : 0;
   const totalSec = introSec + musicEndSec + outroSec;
   return { introSec, musicEndSec, outroSec, totalSec };
 }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Switch, Tab, Tabs } from "@heroui/react";
 import {
+  Download,
   FileMusic,
   Image as ImageIcon,
   Plus,
@@ -28,6 +29,15 @@ async function imageData(file: File) {
     image: canvas.toDataURL("image/png"),
     aspect: canvas.width / canvas.height,
   };
+}
+
+function downloadDataUrl(url: string, filename: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
 export function StandardSettings({
@@ -324,17 +334,40 @@ export function StandardSettings({
                   />
                 </label>
                 {settings.coverImage && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      edit((p) => {
-                        delete p.videoSettings.coverImage;
-                      })
-                    }
-                  >
-                    改用唱片
-                  </Button>
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      title="下载当前封面原图"
+                      onClick={() => {
+                        const ext = settings.coverImage!.startsWith(
+                          "data:image/jpeg",
+                        )
+                          ? "jpg"
+                          : settings.coverImage!.startsWith("data:image/webp")
+                            ? "webp"
+                            : "png";
+                        downloadDataUrl(
+                          settings.coverImage!,
+                          `${project.meta.title || "cover"}-cover.${ext}`,
+                        );
+                      }}
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      下载
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        edit((p) => {
+                          delete p.videoSettings.coverImage;
+                        })
+                      }
+                    >
+                      改用唱片
+                    </Button>
+                  </>
                 )}
               </div>
             </div>
@@ -343,21 +376,46 @@ export function StandardSettings({
               <span className="text-[11px] font-medium text-text-2">
                 导入乐谱
               </span>
-              <label className="inline-flex h-7 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-border-strong bg-bg-0/60 px-2.5 text-[11.5px] text-text-2 transition hover:border-accent hover:text-text-1">
-                <Upload className="h-3.5 w-3.5" />
-                <span>选择 PDF 或图片</span>
-                <input
-                  aria-label="导入乐谱"
-                  type="file"
-                  accept=".pdf,image/png,image/jpeg,image/webp"
-                  disabled={busy}
-                  className="hidden"
-                  onChange={(e) => {
-                    void score(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
+              <div className="flex items-center gap-2">
+                <label className="inline-flex h-7 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-border-strong bg-bg-0/60 px-2.5 text-[11.5px] text-text-2 transition hover:border-accent hover:text-text-1">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>选择 PDF 或图片</span>
+                  <input
+                    aria-label="导入乐谱"
+                    type="file"
+                    accept=".pdf,image/png,image/jpeg,image/webp"
+                    disabled={busy}
+                    className="hidden"
+                    onChange={(e) => {
+                      void score(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {settings.scoreSheets.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    title={`下载已导入的 ${settings.scoreSheets.length} 页乐谱`}
+                    onClick={() => {
+                      settings.scoreSheets.forEach((sheet, idx) => {
+                        const ext = sheet.image.startsWith("data:image/svg")
+                          ? "svg"
+                          : sheet.image.startsWith("data:image/jpeg")
+                            ? "jpg"
+                            : "png";
+                        downloadDataUrl(
+                          sheet.image,
+                          `${project.meta.title || "score"}-p${idx + 1}.${ext}`,
+                        );
+                      });
+                    }}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    下载谱页
+                  </Button>
+                )}
+              </div>
               {busy && (
                 <p role="status" className="text-[11px] text-accent">
                   正在提取谱面与分段…
@@ -501,7 +559,7 @@ export function StandardSettings({
                               max={Math.max(0, Number((cue.bottom - 1).toFixed(1)))}
                               step={0.2}
                               value={Number(cue.top.toFixed(1))}
-                              className="h-1.5 w-28 cursor-pointer accent-accent"
+                              className="crop-slider w-28"
                               onPointerDown={() => {
                                 setFocusedCue(cue.id);
                                 locate(cue.start);
@@ -530,7 +588,7 @@ export function StandardSettings({
                               max={100}
                               step={0.2}
                               value={Number(cue.bottom.toFixed(1))}
-                              className="h-1.5 w-28 cursor-pointer accent-accent"
+                              className="crop-slider w-28"
                               onPointerDown={() => {
                                 setFocusedCue(cue.id);
                                 locate(cue.start);

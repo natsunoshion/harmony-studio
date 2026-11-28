@@ -199,3 +199,28 @@ html.dark .score-sheet-svg {
 [data-separator][data-resize-handle-active] {
   background: var(--accent) !important;
 }
+
+/* Custom thin refined range slider for score crop controls */
+.crop-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-3) 26%, transparent);
+  outline: none;
+  cursor: pointer;
+}
+.crop-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  border: 2px solid var(--bg-1);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  transition: transform 120ms ease;
+}
+.crop-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
