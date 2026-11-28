@@ -10,3 +10,4 @@ export * from "./beat-edit";
 export * from "./tempo";
 
 export * from "./chords";
+export * from "./card-symbol";

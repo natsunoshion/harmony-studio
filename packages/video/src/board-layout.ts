@@ -1,4 +1,4 @@
-import { analyze, keyAt, functionColors, type Project } from "@harmony/core";
+import { wrapsCardSymbol, analyze, keyAt, functionColors, type Project } from "@harmony/core";
 
 export type BoardRow = { start: number; end: number };
 
@@ -34,6 +34,7 @@ export type BoardCard = {
   id: string;
   ids: string[];
   symbol: string;
+  wrap: boolean;
   roman: string;
   color: string;
   start: number;
@@ -51,7 +52,8 @@ export function rowCards(project: Project, row: BoardRow): BoardCard[] {
     if (c.end > row.end + 0.02 && row.end - c.start < sliver) continue;
     const key = keyAt(project, c.start);
     const prev = cards.at(-1);
-    if (prev && prev.symbol === c.symbol && Math.abs(prev.end - c.start) < 0.001) {
+    const wrap = wrapsCardSymbol(project.id, c);
+    if (prev && prev.wrap === wrap && prev.symbol === c.symbol && Math.abs(prev.end - c.start) < 0.001) {
       prev.end = Math.min(row.end, c.end);
       prev.ids.push(c.id);
       continue;
@@ -60,6 +62,7 @@ export function rowCards(project: Project, row: BoardRow): BoardCard[] {
     cards.push({
       id: c.id,
       ids: [c.id],
+      wrap,
       symbol: c.symbol,
       roman: a.roman,
       color: functionColors[a.func],

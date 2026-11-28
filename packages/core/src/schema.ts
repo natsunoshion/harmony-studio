@@ -40,6 +40,7 @@ export const chordSchema = z
     }, "Invalid canonical chord"),
     source: z.enum(["auto", "manual"]),
     confidence: z.number().min(0).max(1).optional(),
+    wrapCardSymbol: z.boolean().optional(),
     analysisOverride: harmonicSchema.partial().optional(),
   })
   .refine((c) => c.end > c.start, "Chord must have positive duration");
@@ -52,6 +53,21 @@ export const keySchema = z.object({
 const embeddedImage = z
   .string()
   .regex(/^data:image\/(png|jpeg|webp|svg\+xml);base64,/);
+export const coverSchema = z.object({
+  template: z.enum(["showcase", "cutout", "blur"]).default("cutout"),
+  tone: z.enum(["light", "dark"]).default("light"),
+  palette: z.enum(["cover", "claude", "slate"]).default("cover"),
+  textSide: z.enum(["left", "right"]).default("left"),
+  headline: z.string().max(40).default(""),
+  tag: z.string().max(20).default("和声分析"),
+  subtitle: z.string().max(80).optional(),
+  motif: z.enum(["progression", "keys", "none"]).default("progression"),
+  subject: embeddedImage.optional(),
+  subjectScale: z.number().min(0.5).max(1.8).default(1),
+  subjectX: z.number().min(-0.5).max(0.5).default(0),
+  subjectY: z.number().min(-0.5).max(0.5).default(0),
+  size: z.enum(["1080p", "4K", "bilibili"]).default("1080p"),
+});
 export const videoSchema = z.object({
   sourceLabel: z.string().max(160).default(""),
   layout: z.enum(["midnight", "standard"]).default("midnight"),
@@ -119,6 +135,7 @@ export const videoSchema = z.object({
   resolution: z.enum(["1080p", "4K"]).default("1080p"),
   visualOffsetFrames: z.number().int().min(-2).max(2).default(-1),
   previewQuality: z.enum(["draft", "full"]).default("draft"),
+  cover: coverSchema.default({}),
 });
 export const gridSchema = z.object({
   beats: z.array(time).min(2),

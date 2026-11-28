@@ -1,6 +1,7 @@
 import http from "node:http";
 import {
   readFile,
+  writeFile,
   mkdir,
   rename,
   copyFile,
@@ -16,7 +17,7 @@ const execFileAsync = promisify(execFile);
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { projectSchema, energySchema, type Project } from "@harmony/core";
-import { renderVideo, makeCancelSignal } from "./engine";
+import { renderVideo, renderCover, makeCancelSignal, repository } from "./engine";
 const root = resolve(
   process.env.HARMONY_PROJECTS_DIR ?? join(homedir(), "Music/HarmonyStudio"),
 );
@@ -50,25 +51,75 @@ const bodySchema = z.object({
   outputDir: z.string().trim().optional(),
   outputPath: z.string().trim().optional(),
 });
-async function pickMacSavePath(defaultName: string): Promise<string | null> {
+async function pickMacSavePath(
+  defaultName: string,
+  ext = ".mp4",
+  prompt = "选择视频导出位置",
+): Promise<string | null> {
   if (process.platform !== "darwin") return null;
-  const safeName = (defaultName || "harmony-video.mp4")
+  const safeName = (defaultName || `harmony${ext}`)
     .replace(/[\\/:*?"<>|]/g, "_")
     .replace(/"/g, "");
-  const finalName = safeName.toLowerCase().endsWith(".mp4")
+  const finalName = safeName.toLowerCase().endsWith(ext)
     ? safeName
-    : `${safeName}.mp4`;
-  const script = `POSIX path of (choose file name with prompt "选择视频导出位置" default name "${finalName}" default location (POSIX file "${defaultExportDir}"))`;
+    : `${safeName}${ext}`;
+  const script = `POSIX path of (choose file name with prompt "${prompt}" default name "${finalName}" default location (POSIX file "${defaultExportDir}"))`;
   try {
     const { stdout } = await execFileAsync("osascript", ["-e", script]);
     const picked = stdout.trim();
     if (!picked) return null;
-    return picked.toLowerCase().endsWith(".mp4") ? picked : `${picked}.mp4`;
+    return picked.toLowerCase().endsWith(ext) ? picked : `${picked}${ext}`;
   } catch (e: unknown) {
     // User clicked Cancel (AppleScript error -128)
     const msg = e instanceof Error ? e.message : String(e);
     if (msg.includes("-128") || msg.includes("User canceled")) return null;
     throw e;
+  }
+}
+
+let liftBinPromise: Promise<string> | undefined;
+function ensureSubjectLift() {
+  if (process.platform !== "darwin") {
+    return Promise.reject(new Error("自动抠图仅支持 macOS 14+"));
+  }
+  const src = resolve(repository, "services/renderer/tools/subject-lift.swift");
+  const binDir = resolve(repository, ".cache/cover");
+  const bin = join(binDir, "subject-lift");
+  liftBinPromise ??= (async () => {
+    await mkdir(binDir, { recursive: true });
+    let rebuild = !existsSync(bin);
+    if (!rebuild) {
+      const [sStat, bStat] = await Promise.all([stat(src), stat(bin)]);
+      if (sStat.mtimeMs > bStat.mtimeMs) rebuild = true;
+    }
+    if (rebuild) await execFileAsync("swiftc", ["-O", src, "-o", bin]);
+    return bin;
+  })().catch((e) => {
+    liftBinPromise = undefined;
+    throw e;
+  });
+  return liftBinPromise;
+}
+
+async function liftSubject(dataUrl: string): Promise<string> {
+  const m = /^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(dataUrl);
+  if (!m) throw new Error("请先上传 PNG、JPEG 或 WebP 封面图");
+  const bin = await ensureSubjectLift();
+  const id = randomUUID();
+  const inPath = join(tmpdir(), `harmony-in-${id}.${m[1] === "jpeg" ? "jpg" : m[1]}`);
+  const outPath = join(tmpdir(), `harmony-out-${id}.png`);
+  try {
+    await writeFile(inPath, Buffer.from(m[2], "base64"));
+    await execFileAsync(bin, [inPath, outPath]);
+    const out = await readFile(outPath);
+    return `data:image/png;base64,${out.toString("base64")}`;
+  } catch (e: unknown) {
+    const code = (e as { code?: number }).code;
+    if (code === 3) throw new Error("未在封面中识别到可抠出的主体，可手动上传透明 PNG");
+    throw e;
+  } finally {
+    await unlink(inPath).catch(() => {});
+    await unlink(outPath).catch(() => {});
   }
 }
 function resolveExportDir(custom?: string) {
@@ -236,11 +287,34 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (path === "/pick-save-path" && req.method === "POST") {
-      const payload = (await body(req)) as { defaultName?: string };
+      const payload = (await body(req)) as {
+        defaultName?: string;
+        ext?: string;
+        prompt?: string;
+      };
+      const ext = payload.ext === ".png" ? ".png" : ".mp4";
       const picked = await pickMacSavePath(
-        payload.defaultName ?? "harmony-video.mp4",
+        payload.defaultName ?? `harmony${ext}`,
+        ext,
+        payload.prompt ?? (ext === ".png" ? "选择封面导出位置" : "选择视频导出位置"),
       );
       json(res, { path: picked });
+      return;
+    }
+    if (path === "/cover/cutout" && req.method === "POST") {
+      const payload = z.object({ image: z.string() }).parse(await body(req));
+      const subject = await liftSubject(payload.image);
+      json(res, { subject });
+      return;
+    }
+    if (path === "/cover/render" && req.method === "POST") {
+      const payload = z
+        .object({ project: projectSchema, outputPath: z.string().trim().min(1) })
+        .parse(await body(req));
+      const output = resolve(payload.outputPath);
+      await mkdir(dirname(output), { recursive: true });
+      await renderCover(payload.project, output);
+      json(res, { output });
       return;
     }
     if (path === "/renders" && req.method === "POST") {

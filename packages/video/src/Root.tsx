@@ -1,7 +1,8 @@
 import React from "react";
-import { Composition, Folder } from "remotion";
+import { Composition, Folder, Still } from "remotion";
 import { projectSchema, energySchema } from "@harmony/core";
 import { HarmonyVideo, type VideoProps } from "./HarmonyVideo";
+import { CoverStill, coverSize, type CoverProps } from "./CoverStill";
 import { videoTimeline } from "./timing";
 import { demoProject } from "./demo";
 export function VideoRoot() {
@@ -32,6 +33,18 @@ export function VideoRoot() {
               energy: props.energy ? energySchema.parse(props.energy) : null,
             },
           };
+        }}
+      />
+      <Still
+        id="Harmony-Cover"
+        component={CoverStill}
+        width={1920}
+        height={1080}
+        defaultProps={{ project: demoProject } as CoverProps}
+        calculateMetadata={({ props }) => {
+          const project = projectSchema.parse(props.project);
+          const { width, height } = coverSize(project.videoSettings.cover.size);
+          return { width, height, props: { project } };
         }}
       />
       <Folder name="Elements">

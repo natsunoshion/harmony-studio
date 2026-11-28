@@ -14,6 +14,7 @@ import {
   Download,
   Film,
   FolderOpen,
+  Image as ImageIcon,
   RefreshCw,
   Sparkles,
   X,
@@ -32,6 +33,7 @@ import { z } from "zod";
 import { API, request } from "./api";
 import { useStore, flushSave } from "./store";
 import { StandardSettings } from "./StandardSettings";
+import { CoverDesigner } from "./CoverDesigner";
 import { Button, Input, Select } from "./components/ui";
 
 const RENDERER = "http://127.0.0.1:8766";
@@ -108,6 +110,7 @@ export function VideoMode({
     initial = useRef(initialTime);
   const settings = project.videoSettings;
   const tl = useMemo(() => videoTimeline(project), [project]);
+  const [mode, setMode] = useState<"video" | "cover">("video");
   const [currentCueId, setCurrentCueId] = useState("");
   const lastVideoCueRef = useRef("");
 
@@ -319,6 +322,16 @@ export function VideoMode({
   const busy = job?.status === "queued" || job?.status === "rendering";
   const fps = settings.fps;
 
+  if (mode === "cover") {
+    return (
+      <CoverDesigner
+        project={project}
+        showSettings={showSettings}
+        onSwitchToVideo={() => setMode("video")}
+      />
+    );
+  }
+
   return (
     <div className="video-workspace flex min-h-0 flex-1 overflow-hidden bg-bg-0">
       <Group orientation="horizontal" className="h-full w-full">
@@ -361,10 +374,16 @@ export function VideoMode({
 
               {/* Stage Info Header */}
               <div className="flex h-8 shrink-0 items-center justify-between border-b border-border/60 bg-bg-1/70 px-3.5 text-[11px] text-text-2">
-                <span className="inline-flex items-center gap-1.5 font-medium text-text-1">
-                  <Film className="h-3.5 w-3.5 text-accent" />
-                  视频预览
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-text-1">
+                    <Film className="h-3.5 w-3.5 text-accent" />
+                    视频预览
+                  </span>
+                  <Button variant="ghost" size="xs" onClick={() => setMode("cover")}>
+                    <ImageIcon className="h-3 w-3" />
+                    封面设计
+                  </Button>
+                </div>
                 <span className="font-mono text-[10.5px] text-text-3">
                   {settings.resolution === "4K" ? "3840 × 2160" : "1920 × 1080"}{" "}
                   · {fps} FPS ·{" "}

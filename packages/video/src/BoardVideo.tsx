@@ -11,6 +11,7 @@ import {
 import {
   analyze,
   barAtTime,
+  cardSymbolLines,
   functionColors,
   keyAt,
   meterAt,
@@ -269,6 +270,7 @@ function BoardRowView({
           const played = active ? Math.max(0, Math.min(width, toX(time) - left)) : 0;
           const narrow = width < 96;
           const room = width - (narrow ? 19 : 30);
+          const split = c.wrap ? cardSymbolLines(c.symbol) : undefined;
           return (
             <div
               key={c.id + row.start}
@@ -277,7 +279,7 @@ function BoardRowView({
                 {
                   left,
                   width,
-                  "--sym": `${fit(symbolEm(c.symbol), room, narrow ? 28 : 34, 15)}px`,
+                  "--sym": `${fit(symbolEm(split?.[0] ?? c.symbol), room, split || narrow ? 28 : 34, 15)}px`,
                   "--rom": `${fit(c.roman.length * 0.5, room, narrow ? 19 : 23, 12)}px`,
                   "--fn": c.color,
                   transform: active ? `translateY(${-3 * chordPop}px)` : undefined,
@@ -286,8 +288,9 @@ function BoardRowView({
             >
               {played > 0 && <span className="board-card-played" style={{ width: played }} />}
               <span className="board-card-stripe" />
-              <div className="board-card-symbol">
-                <ChordSymbol symbol={c.symbol} />
+              <div className={split ? "board-card-symbol is-stacked" : "board-card-symbol"}>
+                <ChordSymbol symbol={split?.[0] ?? c.symbol} />
+                {split && <span className="board-card-addition">{split[1].replaceAll("b", "♭").replaceAll("#", "♯")}</span>}
               </div>
               {project.videoSettings.roman && (
                 <div className="board-card-roman">

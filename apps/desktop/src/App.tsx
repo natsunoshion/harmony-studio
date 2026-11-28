@@ -926,6 +926,13 @@ export function App() {
                           onAudition={(n) =>
                             void transport.audition(n).catch(fail)
                           }
+                          onWrapCardSymbol={(checked) => {
+                            if (!active) return;
+                            edit((q) => {
+                              const chord = q.chords.find((c) => c.id === active.id);
+                              if (chord) chord.wrapCardSymbol = checked;
+                            });
+                          }}
                           onToggleOverride={(checked) => {
                             if (!active || !harmony) return;
                             edit((q) => {

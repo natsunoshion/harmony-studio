@@ -13,7 +13,7 @@ import {
 } from "@harmony/core";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { cpus } from "node:os";
 export const repository = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -21,9 +21,24 @@ export const repository = resolve(
 );
 // Prefer Remotion's native ARM64 chrome-headless-shell (20-30% faster & lower memory than full Google Chrome)
 export const browserExecutable = process.env.HARMONY_CHROME_PATH ?? undefined;
+// Remotion bundles the browser code separately from the live editor.
+function bundleRevision() {
+  return ["video", "ui", "core"].flatMap((pkg) => {
+    const dir = resolve(repository, "packages", pkg, "src");
+    return readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => {
+        const path = resolve(entry.parentPath, entry.name);
+        return path + ":" + statSync(path, { bigint: true }).mtimeNs;
+      });
+  }).sort().join("\n");
+}
+let revision: string | undefined;
 let bundled: Promise<string> | undefined;
 export function getBundle(onProgress?: (n: number) => void) {
-  if (!bundled)
+  const current = bundleRevision();
+  if (!bundled || current !== revision) {
+    revision = current;
     bundled = bundle({
       entryPoint: resolve(repository, "packages/video/src/entry.tsx"),
       onProgress,
@@ -42,6 +57,7 @@ export function getBundle(onProgress?: (n: number) => void) {
       bundled = undefined;
       throw e;
     });
+  }
   return bundled;
 }
 export type RenderInput = {
@@ -131,6 +147,24 @@ export async function renderFrame(
     browserExecutable,
     output,
     frame,
+    imageFormat: "png",
+  });
+}
+export async function renderCover(project: Project, output: string) {
+  const props = { project: projectSchema.parse(project) };
+  const serveUrl = await getBundle();
+  const composition = await selectComposition({
+    serveUrl,
+    id: "Harmony-Cover",
+    inputProps: props,
+    browserExecutable,
+  });
+  await renderStill({
+    serveUrl,
+    composition,
+    inputProps: props,
+    browserExecutable,
+    output,
     imageFormat: "png",
   });
 }

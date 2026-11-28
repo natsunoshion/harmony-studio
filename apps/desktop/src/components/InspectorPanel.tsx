@@ -5,6 +5,8 @@ import { Chord } from "tonal";
 import {
   barBeatLabel,
   chordQuality,
+  cardSymbolLines,
+  wrapsCardSymbol,
   functionColors,
   functionNames,
   hasAddedTone,
@@ -82,6 +84,7 @@ export function InspectorPanel({
   onUpdateSymbol,
   onAudition,
   onToggleOverride,
+  onWrapCardSymbol,
   onChangeOverrideRoman,
   onChangeOverrideFunc,
   onChangeInversion,
@@ -106,6 +109,7 @@ export function InspectorPanel({
   onCancelDraft: () => void;
   onUpdateSymbol: (symbol: string) => void;
   onAudition: (noteOrChord: string) => void;
+  onWrapCardSymbol: (checked: boolean) => void;
   onToggleOverride: (checked: boolean) => void;
   onChangeOverrideRoman: (roman: string) => void;
   onChangeOverrideFunc: (func: HarmonicAnalysis["func"]) => void;
@@ -402,6 +406,12 @@ export function InspectorPanel({
                     <span className="text-[11px] text-text-2">手动覆盖</span>
                   </Switch>
                 </div>
+
+                {cardSymbolLines(active.symbol) && (
+                  <Switch size="sm" isSelected={wrapsCardSymbol(project.id, active)} onValueChange={onWrapCardSymbol}>
+                    和弦卡片换行
+                  </Switch>
+                )}
 
                 {active.analysisOverride ? (
                   <div className="grid grid-cols-2 gap-1.5">

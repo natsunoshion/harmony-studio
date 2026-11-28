@@ -1,4 +1,9 @@
-import { getChord, chordExtensions, splitChordBass } from "./chords";
+import {
+  getChord,
+  chordExtensions,
+  chordQuality,
+  splitChordBass,
+} from "./chords";
 import { Note, Scale } from "tonal";
 import {
   normalizeSymbol,
@@ -154,12 +159,33 @@ export function analyze(
       else roman += "/" + bass;
     } else roman += "/" + bass.replaceAll("b", "♭").replaceAll("#", "♯");
   }
-  if (extensions.detail) {
+  // Append quality details after figured-bass replacement so a suspended
+  // seventh still receives the correct inversion figure.
+  const quality = chordQuality(base);
+  const suspension = quality.match(/sus([24])?/);
+  const suspended = suspension ? "sus" + (suspension[1] ?? "4") : "";
+  const naturalSixth = getChord(root + quality).intervals.includes("6M");
+  const sixthDetails =
+    !seventh && naturalSixth
+      ? [
+          ...(extensions.detail.includes("add6") ? [] : ["add6"]),
+          ...(extensions.number === 9 && !extensions.detail.includes("add9")
+            ? ["add9"]
+            : []),
+        ]
+      : [];
+  const detailParts = [
+    ...sixthDetails,
+    ...(extensions.detail ? extensions.detail.slice(1, -1).split(",") : []),
+  ];
+  const detail =
+    suspended + (detailParts.length ? "(" + detailParts.join(",") + ")" : "");
+  if (detail) {
     const slash = roman.indexOf("/");
     roman =
       slash < 0
-        ? roman + extensions.detail
-        : roman.slice(0, slash) + extensions.detail + roman.slice(slash);
+        ? roman + detail
+        : roman.slice(0, slash) + detail + roman.slice(slash);
   }
   return { roman, func, notes, ...event?.analysisOverride };
 }

@@ -52,3 +52,35 @@ describe("functional harmony", () => {
     expect(analyze("E7", E).roman).toBe("V7/IV");
   });
 });
+
+describe("roman chord quality details", () => {
+  it.each([
+    ["Gsus4", "Vsus4"],
+    ["Gsus2", "Vsus2"],
+    ["G9sus4", "V9sus4"],
+    ["D7sus4", "II7sus4"],
+    ["G13sus4", "V13sus4"],
+    ["Cmaj7sus2", "Imaj7sus2"],
+    ["G7sus4/D", "V⁴₃sus4"],
+    ["C6", "I(add6)"],
+    ["Am6", "vi(add6)"],
+    ["C6/E", "I⁶(add6)"],
+    ["C(add6)", "I(add6)"],
+    ["C6(add6)", "I(add6)"],
+    ["C6/9", "I(add6,add9)"],
+    ["Cdim7", "i°7"],
+    ["G13", "V13"],
+    ["C(add11)", "I(add11)"],
+  ])("preserves %s as %s", (symbol, roman) => {
+    expect(analyze(symbol, C).roman).toBe(roman);
+  });
+  it("retains slash bass and secondary targets with sixth details", () => {
+    expect(analyze("C6/E", C, "slash").roman).toBe("I(add6)/E");
+    expect(analyze("D6", C).roman).toBe("V(add6)/V");
+  });
+  it("keeps the existing enharmonic degree policy", () => {
+    const G = { ...A, tonic: "G" };
+    expect(analyze("Gbaug", G).roman).toBe("VII+");
+    expect(analyze("Gb6", G).roman).toBe("VII(add6)");
+  });
+});

@@ -488,6 +488,16 @@
 .board-card.is-narrow .board-card-symbol .chord-symbol {
   letter-spacing: -0.03em;
 }
+.board-card-symbol.is-stacked {
+  display: grid;
+  justify-items: start;
+  row-gap: 1px;
+  margin-top: -5px;
+}
+.board-card-addition {
+  font: 500 16px/1.1 "Harmony Serif", Georgia, serif;
+  white-space: nowrap;
+}
 .board-card-roman {
   position: relative;
   margin-top: auto;
